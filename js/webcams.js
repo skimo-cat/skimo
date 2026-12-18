@@ -56,6 +56,9 @@ function loadWebcams() {
 		var webcam_markers = new Array();
 		for (let i=0; i<webcams.length; i++) {
 		    let wc = webcams[i];
+			if (!wc.imgs || wc.imgs.length === 0) {
+				continue;
+			}
 			let last_img = wc.imgs[wc.imgs.length-1];
 			// Only show webcams updated in the last 24h
 			if (((now.getTime()/1000) - last_img.timestamp) > (60 * 60 * 24)) {
@@ -83,19 +86,20 @@ function loadWebcams() {
 		        }
 
 		        document.getElementById("wc-overlay").style.visibility = 'visible';
-		        document.getElementById("wc-title").innerHTML = wc.original_name;
-		        document.getElementById("wc-attribution").innerHTML = wc.attribution;
+		        document.getElementById("wc-title").textContent = wc.original_name;
+		        document.getElementById("wc-attribution").innerHTML = wc.attribution; // trusted HTML (links) from our backend
 
 		    }));
 		}
 
 	})
-	.catch(err => { throw err });
+	.catch(err => console.log("Error carregant les webcams: " + err.message));
 }
 
 function onclickWCOveraly(e) {
-	// this.style.visibility='hidden';
-	if ((e.path !== undefined) && (e.path[0] !== document.querySelector("#wc-range"))) {
+	// Close on any click inside the overlay except on the time slider.
+	// (event.path was non-standard and has been removed from browsers.)
+	if (e.target !== document.getElementById("wc-range")) {
 		document.getElementById('wc-overlay').style.visibility='hidden';
 	}
 }

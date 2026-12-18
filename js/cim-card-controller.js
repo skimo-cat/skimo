@@ -33,13 +33,19 @@ function setRouteOnCimCard(title, description, start, distance, elevation, route
         description = "";
     }
     if (!start || start == 'null') {
-        start = "";
+        start = "N/D";
+    }
+    if (distance === null || distance === undefined || distance === '') {
+        distance = '?';
+    }
+    if (elevation === null || elevation === undefined || elevation === '') {
+        elevation = '?';
     }
 
     document.getElementsByClassName("card-cim-route-title")[0].innerHTML = title;
     document.getElementById("cim-card-route-description").innerHTML = description;
 
-    document.getElementById("cim-route-start").innerHTML = (start == undefined || start == 'null') ? "N/D" : start;
+    document.getElementById("cim-route-start").textContent = start;
     document.getElementById("cim-route-distance").innerHTML = distance + ((distance != '?') ? 'km' : '');
     document.getElementById("cim-route-elevation").innerHTML = elevation + ((elevation != '?') ? 'm' : '');
 
@@ -47,12 +53,15 @@ function setRouteOnCimCard(title, description, start, distance, elevation, route
     if (!links) links = [];
     document.getElementById("card-cim-route-links").innerHTML = "";
     for (let i=0; i<links.length; i++) {
-        let link = links[i];
         let link_box = document.createElement("li");
-        link_box.innerHTML = "<a class='route_link' target=”_blank” href='" + link + "'>" + link + "</a>";
-
+        let a = document.createElement("a");
+        a.className = "route_link";
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.href = links[i];
+        a.textContent = links[i];
+        link_box.appendChild(a);
         document.getElementById("card-cim-route-links").appendChild(link_box);
-
     }
 
 
@@ -69,9 +78,16 @@ function createCimCard(cim) {
     let num_routes = routes.length;
 
     // ----- Header -----
-    document.getElementById("card-inner-cim-name").innerHTML = cim.name;
-    document.getElementsByClassName("card-cim-height")[0].innerHTML = cim.height;
-    document.getElementById("cim-card-comment-btn").href = cim.main_url;
+    document.getElementById("card-inner-cim-name").textContent = cim.name;
+    document.getElementsByClassName("card-cim-height")[0].textContent = cim.height;
+    let comment_btn = document.getElementById("cim-card-comment-btn");
+    if (cim.main_url) {
+        comment_btn.href = cim.main_url;
+        comment_btn.style.display = "";
+    } else {
+        comment_btn.removeAttribute("href");
+        comment_btn.style.display = "none";
+    }
 
     document.getElementById("route-selector").innerHTML = "";
     for (let i=0; i<num_routes; i++) {
@@ -79,7 +95,7 @@ function createCimCard(cim) {
 
         let route_box = document.createElement("div");
         route_box.innerHTML = "&#9632;";
-        route_box.style.color = GPX_COLORS[i];
+        route_box.style.color = GPX_COLORS[i % GPX_COLORS.length];
         route_box.setAttribute("class", "box route-select-btn");
         route_box.setAttribute("id", "card-cim-route-" + route.id);
         route_box.addEventListener("click", function() {
@@ -90,8 +106,8 @@ function createCimCard(cim) {
 
     }
 
+    // setRouteOnCimCard also loads the route's dificultat
     setRouteOnCimCard(routes[0].name, routes[0].description, routes[0].origin, routes[0].distance, routes[0].elevation, routes[0].id, routes[0].links);
-    setDificultatFromRoute(routes[0].id);
 
     document.getElementById("cim-info-overlay").style.visibility = 'visible';
 }

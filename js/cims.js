@@ -11,8 +11,8 @@ function getCims() {
 					alert(data.message);
 					return;
 				}
-				getBPAData();
 				cims = data.cims;
+				setMarkers();
 			});
 		} else {
 			alert("Error del servidor");
@@ -21,8 +21,6 @@ function getCims() {
 	.catch(err => {
 		alert("Error del servidor");
 	})
-	// Markers are set in getBPAData
-	//.finally(() => {setMarkers()});
 }
 
 getCims();

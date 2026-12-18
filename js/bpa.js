@@ -29,14 +29,13 @@ function getBPAData() {
 	let any = curr_date.getFullYear();
 	let mes = curr_date.getMonth() + 1;
 
-	BPA_DATA_URL = "https://bpa.icgc.cat/api/apiext/butlletiglobal?values=" + any + "-" + fillTo(mes, 2) + "-" + fillTo(dia, 2) + ";1";
-	fetch(BPA_DATA_URL)
+	const bpa_data_url = "https://bpa.icgc.cat/api/apiext/butlletiglobal?values=" + any + "-" + fillTo(mes, 2) + "-" + fillTo(dia, 2) + ";1";
+	fetch(bpa_data_url)
 	.then(res => res.json())
 	.then((out) => {
 		bpa_data = out;
 	})
-	.catch(err => { throw err })
-	.finally(() => {setMarkers()});
+	.catch(err => console.log("Error carregant el BPA: " + err.message));
 }
 
 //getBPAData();

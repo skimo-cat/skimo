@@ -14,11 +14,12 @@ L.TileLayerNoFlickering = L.TileLayer.extend({
         },
         refresh: function() {
                 //prevent _tileOnLoad/_tileReady re-triggering a opacity animation
-                var wasAnimated = this._map._fadeAnimated;
-                this._map._fadeAnimated = false;
+                var leaflet_map = this._map;
+                var wasAnimated = leaflet_map._fadeAnimated;
+                leaflet_map._fadeAnimated = false;
 
                 for (var key in this._tiles) {
-                        tile = this._tiles[key];
+                        var tile = this._tiles[key];
                         if (tile.current && tile.active) {
                                 var oldsrc = tile.el.src;
                                 var newsrc = this.getTileUrl(tile.coords);
@@ -31,7 +32,7 @@ L.TileLayerNoFlickering = L.TileLayer.extend({
                 }
 
                 if (wasAnimated)
-                        setTimeout(function() { map._fadeAnimated = wasAnimated; }, 5000);
+                        setTimeout(function() { leaflet_map._fadeAnimated = wasAnimated; }, 5000);
         }
 });
 L.tileLayerNoFlickering = function(url, options) {
@@ -47,45 +48,36 @@ var plujaneu_layer = L.tileLayerNoFlickering('https://static-m.meteo.cat/tiles/p
 plujaneu_layer.getTileUrl = function(a) {let r=range_values[max_range_steps-1-range_element.value]; return L.Util.template(this._url,L.extend({any:r.any,mes:fillTo(r.mes, 2),dia:fillTo(r.dia, 2),hora:fillTo(r.hora, 2),minut:fillTo(r.min, 2),z:fillTo(a.z,2),x:fillTo(a.x,3),y:fillTo(Math.abs(a.y-127),3)}))};
 
 const increment_mins = 6;
-const possibles_mins = new Array();
-for (let i=0; i<60; i+=increment_mins) {
-	possibles_mins.push(increment_mins*i);
-}
+// Meteocat publishes each 6-minute frame with a delay of 6-12 minutes: skip the
+// newest slots so the default (most recent) frame is never a 404.
+const radar_latency_mins = 12;
 
 var range_values = new Array();
 
 setRangeValues();
 
+// range_values[0] is the most recent frame, range_values[max_range_steps-1] the oldest
 function setRangeValues() {
-	while (range_values.pop()) {};
-	let curr_date = new Date();
-	let dia = curr_date.getUTCDate();
-	let any = curr_date.getUTCFullYear();
-	let mes = curr_date.getUTCMonth() + 1;
-	let hora = curr_date.getUTCHours();
-	let curr_min = curr_date.getUTCMinutes();
-	let min = possibles_mins[0];
-	for (let i=1; i<possibles_mins.length; i++) {
-		if (curr_min < possibles_mins[i]) {
-			break;
-		}
-		min = possibles_mins[i];
-	}
-	curr_date.setUTCMinutes(min);
+	range_values.length = 0;
+	const step_ms = increment_mins * 60 * 1000;
+	let t = Date.now() - radar_latency_mins * 60 * 1000;
+	t -= t % step_ms; // epoch is UTC-aligned and 6 divides 60, so this lands on hh:00, hh:06, ...
 
-	for (let i=1; i<max_range_steps; i++) {
-		dia = curr_date.getUTCDate();
-		any = curr_date.getUTCFullYear();
-		mes = curr_date.getUTCMonth() + 1;
-		hora = curr_date.getUTCHours();
-		min = curr_date.getUTCMinutes();
-		range_values.push({'any': any, 'dia': dia, 'mes': mes, 'hora': hora, 'min': min, 'utctime': curr_date.getTime()});
-		curr_date = new Date(curr_date.getTime() - (increment_mins * 60 * 1000));
+	for (let i=0; i<max_range_steps; i++) {
+		let curr_date = new Date(t - i * step_ms);
+		range_values.push({
+			'any': curr_date.getUTCFullYear(),
+			'dia': curr_date.getUTCDate(),
+			'mes': curr_date.getUTCMonth() + 1,
+			'hora': curr_date.getUTCHours(),
+			'min': curr_date.getUTCMinutes(),
+			'utctime': curr_date.getTime()
+		});
 	}
 }
 
 function logoOverlaps() {
-	return window.screen.width < 445;
+	return window.innerWidth < 445;
 }
 
 function setDateText(r) {

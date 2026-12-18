@@ -1,7 +1,7 @@
 const GN_BASE_DOMAIN = 'https://data.skimo.cat/'
 const GN_DATA_URL = GN_BASE_DOMAIN + '/GN.json'
 
-var GNPopups;
+var GNPopups = [];
 var GNLayer = L.layerGroup();
 
 function loadGN() {
@@ -26,8 +26,12 @@ function loadGN() {
 		    );
 		}
 		GNPopups = gn_popups;
+		// The layer may have been enabled before the data arrived
+		if (typeof map !== 'undefined' && map.hasLayer(GNLayer)) {
+			openGNPopups();
+		}
 	})
-	.catch(err => { throw err });
+	.catch(err => console.log("Error carregant el gruix de neu: " + err.message));
 }
 
 function openGNPopups() {

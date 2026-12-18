@@ -1,5 +1,10 @@
 const API_DOMAIN = "https://backend.skimo.cat/api/"
 
+// URL-encode form bodies: descriptions and links often contain '&', which used to truncate them
+function formBody(fields) {
+    return new URLSearchParams(fields).toString();
+}
+
 var CURR_CIM_SELECTED = null;
 
 function editCim(id, key, value) {
@@ -11,7 +16,7 @@ function editCim(id, key, value) {
     fetch(API_DOMAIN + "/admin/cims/" + id + "/edit",
         {
         method: 'POST',
-        body: key + "=" + newValue,
+        body: formBody({[key]: newValue}),
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         mode: 'cors',
         credentials: 'include'
@@ -46,36 +51,26 @@ function getCims(callback = null) {
                     return;
                 }
                 let cims = data.cims;
+                function cell(text, onclick) {
+                    let td = document.createElement("td");
+                    td.innerText = text;
+                    if (onclick) td.addEventListener("click", onclick);
+                    return td;
+                }
                 for (let i = 0; i < cims.length; i++) {
+                    let cim = cims[i];
                     let tr = document.createElement("tr");
-
-                    let tdId = document.createElement("td");
-                    tdId.innerText = cims[i].id;
-                    tr.appendChild(tdId);
-
-                    let tdName = document.createElement("td");
-                    tdName.innerText = cims[i].name;
-                    tdName.setAttribute('onclick', 'editCim(' + cims[i].id + ', "name", "' + cims[i].name + '")');
-                    tr.appendChild(tdName);
-
-                    let tdHeight = document.createElement("td");
-                    tdHeight.innerText = cims[i].height;
-                    tdHeight.setAttribute("onclick", "editCim(" + cims[i].id + ", 'height', '" + cims[i].height + "')");
-                    tr.appendChild(tdHeight);
-
-                    let tdLat = document.createElement("td");
-                    tdLat.innerText = Math.round(cims[i].lat * 1000) / 1000;
-                    tdLat.setAttribute("onclick", "editCim(" + cims[i].id + ", 'lat', '" + cims[i].lat + "')");
-                    tr.appendChild(tdLat);
-                    let tdLon  = document.createElement("td");
-                    tdLon.setAttribute("onclick", "editCim(" + cims[i].id + ", 'lon', '" + cims[i].lon + "')");
-                    tdLon.innerText = Math.floor(cims[i].lon * 1000) / 1000;
-                    tr.appendChild(tdLon);
+                    tr.appendChild(cell(cim.id));
+                    // Closures instead of onclick strings: a name containing a quote broke them
+                    tr.appendChild(cell(cim.name, () => editCim(cim.id, "name", cim.name)));
+                    tr.appendChild(cell(cim.height, () => editCim(cim.id, "height", cim.height)));
+                    tr.appendChild(cell(Math.round(cim.lat * 1000) / 1000, () => editCim(cim.id, "lat", cim.lat)));
+                    tr.appendChild(cell(Math.round(cim.lon * 1000) / 1000, () => editCim(cim.id, "lon", cim.lon)));
 
                     let tdActions = document.createElement("td");
                     let viewRoutesButton = document.createElement("button");
                     viewRoutesButton.innerText = "Veure rutes";
-                    viewRoutesButton.setAttribute("onclick", "openRutesOverlay(" + JSON.stringify(cims[i].routes) + ", " + cims[i].id + ")");
+                    viewRoutesButton.addEventListener("click", () => openRutesOverlay(cim.routes, cim.id));
                     tdActions.appendChild(viewRoutesButton);
                     tr.appendChild(tdActions);
 
@@ -98,7 +93,7 @@ function addCim(name, height, lat, lon) {
     fetch(API_DOMAIN + "/admin/cims/add",
         {
         method: 'POST',
-        body: "name=" + name + "&height=" + height + "&lat=" + lat + "&lon=" + lon,
+        body: formBody({name: name, height: height, lat: lat, lon: lon}),
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         mode: 'cors',
         credentials: 'include'
@@ -125,7 +120,7 @@ function deleteRoute(id) {
     if (!confirm("Segur que vols eliminar la ruta " + id + "?")) {
         return;
     }
-    fetch(API_DOMAIN + "/admin/" + "/rutes/" + id + "/delete",
+    fetch(API_DOMAIN + "/admin/rutes/" + id + "/delete",
         {
         method: 'POST',
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -171,7 +166,7 @@ function updateRoute(id) {
     fetch(API_DOMAIN + "/admin/rutes/" + id + "/edit",
         {
         method: 'POST',
-        body: "description=" + description + "&gpx=" + gpx + "&links=" + links + "&origin=" + origin + "&distance=" + distance + "&elevation=" + elevation + "&name=" + name + "&foto_url=" + foto_url,
+        body: formBody({description: description, gpx: gpx, links: links, origin: origin, distance: distance, elevation: elevation, name: name, foto_url: foto_url}),
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         mode: 'cors',
         credentials: 'include'
@@ -232,28 +227,28 @@ function openRutesOverlay(routes, cim_id) {
 
         let tdDescription = document.createElement("td");
         let textAreaDescription = document.createElement("textarea");
-        textAreaDescription.innerText = routes[i].description;
+        textAreaDescription.value = routes[i].description ?? "";
         textAreaDescription.setAttribute("id", "route-description-" + routes[i].id);
         tdDescription.appendChild(textAreaDescription);
         tr.appendChild(tdDescription);
 
         let tdGPX = document.createElement("td");
         let textAreaGPX = document.createElement("textarea");
-        textAreaGPX.innerText = routes[i].gpx;
+        textAreaGPX.value = routes[i].gpx ?? "";
         textAreaGPX.setAttribute("id", "route-gpx-" + routes[i].id);
         tdGPX.appendChild(textAreaGPX);
         tr.appendChild(tdGPX);
 
         let tdLinks = document.createElement("td");
         let textAreaLink = document.createElement("textarea");
-        textAreaLink.innerText = JSON.stringify(routes[i].links);
+        textAreaLink.value = JSON.stringify(routes[i].links ?? []);
         textAreaLink.setAttribute("id", "route-links-" + routes[i].id);
         tdLinks.appendChild(textAreaLink);
         tr.appendChild(tdLinks);
 
         let tdOrigin = document.createElement("td");
         let textAreaOrigin = document.createElement("textarea");
-        textAreaOrigin.innerText = routes[i].origin;
+        textAreaOrigin.value = routes[i].origin ?? "";
         textAreaOrigin.setAttribute("id", "route-origin-" + routes[i].id);
         tdOrigin.appendChild(textAreaOrigin);
         tr.appendChild(tdOrigin);
@@ -261,7 +256,7 @@ function openRutesOverlay(routes, cim_id) {
         let tdDistance = document.createElement("td");
         let tdDistanceInput = document.createElement("input");
         tdDistanceInput.setAttribute("type", "number");
-        tdDistanceInput.setAttribute("value", routes[i].distance);
+        tdDistanceInput.setAttribute("value", routes[i].distance ?? "");
         tdDistanceInput.setAttribute("id", "route-distance-" + routes[i].id);
         tdDistance.appendChild(tdDistanceInput);
         tr.appendChild(tdDistance);
@@ -269,7 +264,7 @@ function openRutesOverlay(routes, cim_id) {
         let tdElevation = document.createElement("td");
         let tdElevationInput = document.createElement("input");
         tdElevationInput.setAttribute("type", "number");
-        tdElevationInput.setAttribute("value", routes[i].elevation);
+        tdElevationInput.setAttribute("value", routes[i].elevation ?? "");
         tdElevationInput.setAttribute("id", "route-elevation-" + routes[i].id);
         tdElevation.appendChild(tdElevationInput);
         tr.appendChild(tdElevation);
@@ -278,12 +273,13 @@ function openRutesOverlay(routes, cim_id) {
 
         let deleteButton = document.createElement("button");
         deleteButton.innerText = "Eliminar";
-        deleteButton.setAttribute("onclick", "deleteRoute(" + routes[i].id + ")");
+        let route_id = routes[i].id;
+        deleteButton.addEventListener("click", () => deleteRoute(route_id));
         tdActions.appendChild(deleteButton);
 
         let updateButton = document.createElement("button");
         updateButton.innerText = "Actualitzar";
-        updateButton.setAttribute("onclick", "updateRoute(" + routes[i].id + ")");
+        updateButton.addEventListener("click", () => updateRoute(route_id));
         tdActions.appendChild(updateButton);
 
         tr.appendChild(tdActions);
@@ -337,7 +333,7 @@ document.getElementById("add-route-form").addEventListener("submit", function(e)
     fetch(API_DOMAIN + "/admin/cims/" + cim_id + "/rutes/add",
         {
         method: 'POST',
-        body: "description=" + description + "&gpx=" + gpx + "&links=" + links + "&origin=" + origin,
+        body: formBody({description: description, gpx: gpx, links: links, origin: origin}),
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         mode: 'cors',
         credentials: 'include'

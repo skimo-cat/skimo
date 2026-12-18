@@ -1,4 +1,8 @@
-API_DOMAIN = "https://backend.skimo.cat/api/"
+const API_DOMAIN = "https://backend.skimo.cat/api/"
+
+function formBody(fields) {
+    return new URLSearchParams(fields).toString();
+}
 
 function changeUsername(id) {
     let newUsername = prompt("Nou nom d'usuari");
@@ -9,7 +13,7 @@ function changeUsername(id) {
     fetch(API_DOMAIN + "/admin/users/" + id + "/username/edit", 
         {
         method: 'POST',
-        body: "username=" + newUsername,
+        body: formBody({username: newUsername}),
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         credentials: 'include',
         mode: 'cors',
@@ -41,7 +45,7 @@ function changeEmail(id) {
     fetch(API_DOMAIN + "/admin/users/" + id + "/email/edit", 
         {
         method: 'POST',
-        body: "email=" + newEmail,
+        body: formBody({email: newEmail}),
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         mode: 'cors',
         credentials: 'include'
@@ -139,7 +143,7 @@ function setPassword(id) {
     fetch(API_DOMAIN + "/admin/users/" + id + "/password/edit",
         {
         method: 'POST',
-        body: "password=" + newPassword,
+        body: formBody({password: newPassword}),
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         mode: 'cors',
         credentials: 'include'
@@ -200,67 +204,41 @@ function getUsers() {
         if (response.ok) {
             response.json().then(function (data) {
                 if (data.status != "ok") {
-                    document.getElementById("main-container").innerHTML = data.message;
+                    document.getElementById("main-container").textContent = data.message;
                     document.getElementById("main-container").style.color = "red";
                     return;
                 }
                 let users = data.users;
+                // Usernames and emails are chosen by users: only ever insert them as text,
+                // and bind handlers with closures instead of building onclick strings.
+                function cell(text, onclick) {
+                    let td = document.createElement("td");
+                    td.textContent = text;
+                    if (onclick) td.addEventListener("click", onclick);
+                    return td;
+                }
                 for (let i = 0; i < users.length; i++) {
                     let user = users[i];
                     let tr = document.createElement("tr");
-                    let td1 = document.createElement("td");
-                    td1.innerHTML = user.id;
-
-                    let td2 = document.createElement("td");
-                    td2.innerHTML = user.username;
-                    td2.setAttribute("onclick", "changeUsername(" + user.id + ")");
-
-                    let td3 = document.createElement("td");
-                    td3.innerHTML = user.email;
-                    td3.setAttribute("onclick", "changeEmail(" + user.id + ")");
-
-
-                    let td4 = document.createElement("td");
-                    if (user.admin !== 0) {
-                        td4.innerHTML = "Si";
-                    } else {
-                        td4.innerHTML = "No";
-                    }
-                    td4.setAttribute("onclick", "changeAdmin(" + user.id + ", '" + user.username + "', " + user.admin + ")");
-
-                    let td5 = document.createElement("td");
-                    td5.innerHTML = user.banned;
-                    if (user.banned !== 0) {
-                        td5.innerHTML = "Si";
-                    } else {
-                        td5.innerHTML = "No";
-                    }
-                    td5.setAttribute("onclick", "changeBan(" + user.id + ", '" + user.username + "', " + user.banned + ")");
+                    tr.appendChild(cell(user.id));
+                    tr.appendChild(cell(user.username, () => changeUsername(user.id)));
+                    tr.appendChild(cell(user.email, () => changeEmail(user.id)));
+                    tr.appendChild(cell(user.admin !== 0 ? "Si" : "No", () => changeAdmin(user.id, user.username, user.admin)));
+                    tr.appendChild(cell(user.banned !== 0 ? "Si" : "No", () => changeBan(user.id, user.username, user.banned)));
 
                     let td6 = document.createElement("td");
-                    let button = document.createElement("button");
-                    button.setAttribute("onclick", "deleteUser(" + user.id + ")");
-                    button.innerHTML = "Eliminar";
                     let buttonSetPassword = document.createElement("button");
-                    buttonSetPassword.setAttribute("onclick", "setPassword(" + user.id + ")");
-                    buttonSetPassword.innerHTML = "Canviar contrasenya";
+                    buttonSetPassword.textContent = "Canviar contrasenya";
+                    buttonSetPassword.addEventListener("click", () => setPassword(user.id));
+                    let button = document.createElement("button");
+                    button.textContent = "Eliminar";
+                    button.addEventListener("click", () => deleteUser(user.id));
                     td6.appendChild(buttonSetPassword);
                     td6.appendChild(button);
-
-                    let td7 = document.createElement("td");
-                    td7.innerHTML = user.comments;
-
-                    let td8 = document.createElement("td");
-                    td8.innerHTML = user.dificultats;
-
-                    tr.appendChild(td1);
-                    tr.appendChild(td2);
-                    tr.appendChild(td3);
-                    tr.appendChild(td4);
-                    tr.appendChild(td5);
                     tr.appendChild(td6);
-                    tr.appendChild(td7);
-                    tr.appendChild(td8);
+
+                    tr.appendChild(cell(user.comments));
+                    tr.appendChild(cell(user.dificultats));
                     tbody.appendChild(tr);
                 }
             });

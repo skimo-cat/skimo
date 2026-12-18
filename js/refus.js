@@ -390,7 +390,7 @@ function loadRefus() {
 			popup_text +=  "<a class='peak_height'>(" + r.altitud + "m)</a>";
 		}
 		
-		popup_text += "<header><section><hr>";
+		popup_text += "</header><hr>";
 
 		if (r.guardat !== undefined || r.lliure !== undefined) {
 			if (r.guardat) {
@@ -408,13 +408,15 @@ function loadRefus() {
 			popup_text += "<p>" + r.description + "</p>";
 		}
 
-      if (r.urls !== undefined) {
-         popup_text += "<p><h3><b>Informació:</b></h3><ul class='links'>";
-         for (x=0; x<r.urls.length; x++) {
-            let link = r.urls[x];
-            popup_text += "<li><a class='route_link' target='_blank' href='" + link + "'>" + link + "</a></li>";
-         }
-      }
+		if (r.urls !== undefined && r.urls.length > 0) {
+			popup_text += "<h3><b>Informació:</b></h3><ul class='links'>";
+			for (let x=0; x<r.urls.length; x++) {
+				let link = r.urls[x];
+				popup_text += "<li><a class='route_link' target='_blank' rel='noopener' href='" + link + "'>" + link + "</a></li>";
+			}
+			popup_text += "</ul>";
+		}
+		popup_text += "</section>";
 
 
 		markers[i] = L.marker([r.lat, r.lon], {icon: refusIcon}).bindPopup(popup_text);

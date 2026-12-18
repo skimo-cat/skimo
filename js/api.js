@@ -4,20 +4,30 @@ var CURRENT_USERNAME = null;
 var SELECTED_CIM = null;
 var SELECTED_ROUTE = null;
 
-overlays_ids = [
+const overlays_ids = [
     'login-overlay',
     'register-overlay',
     'dificultat-overlay',
     'wc-overlay'
 ]
 
-catched_dificultats = {}
+const catched_dificultats = {}
 
 function getSelectedCim() {
     if (SELECTED_CIM === null) {
         return null;
     }
-    return cims[SELECTED_CIM-1];
+    return cims.find(c => c.id === SELECTED_CIM) || null;
+}
+
+// Form bodies must be URL-encoded: a password or text with '&', '+', '=' or '%'
+// would otherwise be truncated or altered on the server.
+function formBody(fields) {
+    return new URLSearchParams(fields).toString();
+}
+
+function setMessage(id, text) {
+    document.getElementById(id).textContent = text;
 }
 
 
@@ -42,14 +52,15 @@ function openRegisterOverlay(e) {
 function openDificultatOverlay(id_ruta) {
     closeAllOverlays();
     document.getElementById('dificultat-overlay').style.visibility='visible';
-    document.getElementById('dificultat-cim-nom').innerHTML = getSelectedCim().name;
+    let cim = getSelectedCim();
+    document.getElementById('dificultat-cim-nom').textContent = cim ? cim.name : "";
 
     if (CURRENT_USERNAME === null) {
-        document.getElementById('dificultat-error-message').innerHTML = "Has d'iniciar sessió per afegir una dificultat";
+        setMessage('dificultat-error-message', "Has d'iniciar sessió per afegir una dificultat");
         document.getElementById('dificultat-form-button').disabled = true;
         return;
     } else {
-        document.getElementById('dificultat-error-message').innerHTML = "";
+        setMessage('dificultat-error-message', "");
         document.getElementById('dificultat-form-button').disabled = false;
     }
 }
@@ -60,13 +71,13 @@ function handleRegisterForm(e) {
     let username = document.getElementById('register-username').value;
     let password = document.getElementById('register-password').value;
 
-    document.getElementById('register-error-message').innerHTML = "";
+    setMessage('register-error-message', "");
     document.getElementById('register-error-message').style.color = "red";
 
     fetch(API_DOMAIN + "/auth/register", 
         {
         method: 'POST',
-        body: "email=" + email + "&username=" + username + "&password=" + password,
+        body: formBody({email: email, username: username, password: password}),
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         credentials: 'include',
         mode: 'cors',
@@ -75,17 +86,19 @@ function handleRegisterForm(e) {
         if (response.ok) {
             response.json().then(function (data) {
                 if (data.status != "ok") {
-                    document.getElementById("register-error-message").innerHTML = data.message;
+                    setMessage("register-error-message", data.message);
                     return;
                 }
-                getCurrentUsername();
-                document.getElementById('login-error-message').innerHTML = "Registre correcte, ja pots iniciar sessió";
+                setMessage('login-error-message', "Registre correcte, ja pots iniciar sessió");
                 document.getElementById('login-error-message').style.color = "green";
                 openLoginOverlay();
             });
         } else {
-            document.getElementById("register-error-message").innerHTML = "Error del servidor";
+            setMessage("register-error-message", "Error del servidor");
         }
+    })
+    .catch(err => {
+        setMessage("register-error-message", "Error del servidor");
     });
 }
 
@@ -94,13 +107,13 @@ function handleLoginForm(e) {
     let username = document.getElementById('login-username').value;
     let password = document.getElementById('login-password').value;
 
-    document.getElementById('login-error-message').innerHTML = "";
+    setMessage('login-error-message', "");
     document.getElementById('login-error-message').style.color = "red";
 
     fetch(API_DOMAIN + "/auth/login", 
         {
         method: 'POST',
-        body: "username=" + username + "&password=" + password,
+        body: formBody({username: username, password: password}),
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         credentials: 'include',
         mode: 'cors',
@@ -109,19 +122,19 @@ function handleLoginForm(e) {
         if (response.ok) {
             response.json().then(function (data) {
                 if (data.status != "ok") {
-                    document.getElementById("login-error-message").innerHTML = data.message;
+                    setMessage("login-error-message", data.message);
                     return;
                 }
                 getCurrentUsername();
-                document.getElementById('login-error-message').innerHTML = "";
+                setMessage('login-error-message', "");
                 document.getElementById('login-overlay').style.visibility='hidden';
             });
         } else {
-            document.getElementById("login-error-message").innerHTML = "Error del servidor";
+            setMessage("login-error-message", "Error del servidor");
         }
     })
     .catch(err => {
-        document.getElementById("login-error-message").innerHTML = "Error del servidor";
+        setMessage("login-error-message", "Error del servidor");
     });
 
 }
@@ -152,7 +165,7 @@ function handleDificultatForm(e) {
 
     if (e.submitter.value !== "Enviar") {
         document.getElementById('dificultat-overlay').style.visibility='hidden';
-        document.getElementById('dificultat-error-message').innerHTML = "";
+        setMessage('dificultat-error-message', "");
         return;
     }
 
@@ -165,7 +178,7 @@ function handleDificultatForm(e) {
     fetch(API_DOMAIN + "/rutes/" + route_id + "/dificultat/add",
         {
         method: 'POST',
-        body: "dificultat_alpina=" + alpina + "&dificultat_esqui=" + esqui + "&dificultat_fisica=" + fisica,
+        body: formBody({dificultat_alpina: alpina, dificultat_esqui: esqui, dificultat_fisica: fisica}),
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         credentials: 'include',
         mode: 'cors',
@@ -174,20 +187,20 @@ function handleDificultatForm(e) {
         if (response.ok) {
             response.json().then(function (data) {
                 if (data.status != "ok") {
-                    document.getElementById("dificultat-error-message").innerHTML = data.message;
+                    setMessage("dificultat-error-message", data.message);
                     return;
                 }
-                document.getElementById('dificultat-error-message').innerHTML = "";
+                setMessage('dificultat-error-message', "");
                 document.getElementById('dificultat-overlay').style.visibility='hidden';
                 catched_dificultats[route_id] = undefined;
                 setDificultatFromRoute(route_id);
             });
         } else {
-            document.getElementById("dificultat-error-message").innerHTML = "Error del servidor";
+            setMessage("dificultat-error-message", "Error del servidor");
         }
     })
     .catch(err => {
-        document.getElementById("dificultat-error-message").innerHTML = "Error del servidor";
+        setMessage("dificultat-error-message", "Error del servidor");
     });
 }
 
@@ -207,9 +220,15 @@ function getCurrentUsername() {
                     console.log("Error: " + data.message);
                     return;
                 }
-                CURRENT_USERNAME = data.username;
-                document.getElementById('login-register-text').innerHTML = "Hola, " + data.user.username + '<a id="logout-button">Desconectar-se</a>';
-                document.getElementById('logout-button').addEventListener('click', logoutHandler);
+                CURRENT_USERNAME = data.user.username;
+                // Username is user-controlled: never inject it as HTML
+                let container = document.getElementById('login-register-text');
+                container.textContent = "Hola, " + CURRENT_USERNAME;
+                let logout_button = document.createElement('a');
+                logout_button.id = 'logout-button';
+                logout_button.textContent = 'Desconnectar-se';
+                logout_button.addEventListener('click', logoutHandler);
+                container.appendChild(logout_button);
             });
         } else {
             console.log("Error del servidor");
@@ -221,9 +240,11 @@ function getCurrentUsername() {
     });
 }
 
-function setDificultatFromRoute(route_id) {
-    //document.getElementById("dificultats-" + route_id).style.color = "black";
+function roundDificultat(value) {
+    return (value === null || value === undefined) ? "?" : Math.round(value * 10) / 10;
+}
 
+function setDificultatFromRoute(route_id) {
     if (catched_dificultats[route_id] !== undefined) {
         setDificultatOnCimCard(catched_dificultats[route_id].dificultat_alpina,
                                catched_dificultats[route_id].dificultat_esqui,
@@ -232,52 +253,27 @@ function setDificultatFromRoute(route_id) {
     }
 
     fetch(API_DOMAIN + "/rutes/" + route_id + "/dificultat")
-    .then(function (response) {
-        if (response.ok) {
-            response.json().then(function (data) {
-                if (data.status != "ok") {
-                    document.getElementById("dificultats-" + route_id).innerHTML = data.message;
-                    document.getElementById("dificultats-" + route_id).style.color = "red";
-                    return;
-                }
-                let dificultat_alpina = data.dificultat.dificultat_alpina;
-                let dificultat_esqui = data.dificultat.dificultat_esqui;
-                let dificultat_fisica = data.dificultat.dificultat_fisica;
-                if (dificultat_alpina === null) {
-                    dificultat_alpina = "?";
-                } else {
-                    dificultat_alpina = Math.round(dificultat_alpina * 10) / 10;
-                }
-
-                if (dificultat_esqui === null) {
-                    dificultat_esqui = "?";
-                } else {
-                    dificultat_esqui = Math.round(dificultat_esqui * 10) / 10;
-                }
-
-                if (dificultat_fisica === null) {
-                    dificultat_fisica = "?";
-                } else {
-                    dificultat_fisica = Math.round(dificultat_fisica * 10) / 10;
-                }
-
-                setDificultatOnCimCard(dificultat_alpina, dificultat_esqui, dificultat_fisica);
-
-                catched_dificultats[route_id] = {
-                    dificultat_alpina: dificultat_alpina,
-                    dificultat_esqui: dificultat_esqui,
-                    dificultat_fisica: dificultat_fisica
-                }
-            });
-        } else {
-            //document.getElementById("dificultats-" + route_id).innerHTML = data.message;
-            //document.getElementById("dificultats-" + route_id).style.color = "red";
+    .then(response => response.ok ? response.json() : Promise.reject(new Error("HTTP " + response.status)))
+    .then(function (data) {
+        if (data.status != "ok") {
+            console.log("Error carregant la dificultat: " + data.message);
             return;
         }
+        catched_dificultats[route_id] = {
+            dificultat_alpina: roundDificultat(data.dificultat.dificultat_alpina),
+            dificultat_esqui: roundDificultat(data.dificultat.dificultat_esqui),
+            dificultat_fisica: roundDificultat(data.dificultat.dificultat_fisica)
+        }
+        // The user may have switched to another route while this request was in flight
+        if (route_id !== SELECTED_ROUTE) {
+            return;
+        }
+        setDificultatOnCimCard(catched_dificultats[route_id].dificultat_alpina,
+                               catched_dificultats[route_id].dificultat_esqui,
+                               catched_dificultats[route_id].dificultat_fisica);
     })
     .catch(err => {
-        //document.getElementById("dificultats-" + route_id).innerHTML = "Error del servidor";
-        //document.getElementById("dificultats-" + route_id).style.color = "red";
+        console.log("Error carregant la dificultat: " + err.message);
     });
 }
 
