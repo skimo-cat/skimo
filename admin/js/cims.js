@@ -1,4 +1,6 @@
-const API_DOMAIN = "https://backend.skimo.cat/api/"
+// On localhost, dev/serve.py proxies the backend (avoids CORS)
+const BACKEND = ['localhost', '127.0.0.1'].includes(location.hostname) ? '/__backend/' : 'https://backend.skimo.cat/';
+const API_DOMAIN = BACKEND + "api/"
 
 // URL-encode form bodies: descriptions and links often contain '&', which used to truncate them
 function formBody(fields) {

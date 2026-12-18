@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Webcams · Administració</title>
+    <style>
+        :root { --line: #dcdcd8; --muted: #6b6b6b; --ok: #2e9e4f; --ko: #d7261e; --off: #9a9a9a; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif; color: #222; }
+        header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 16px; background: #fff; border-bottom: 1px solid var(--line); }
+        h1 { margin: 0; font-size: 20px; }
+        #summary { color: var(--muted); }
+        #summary b { color: #222; }
+        .spacer { flex: 1; }
+        input, button { font: inherit; }
+        input[type=search], .form input[type=text], .form input[type=number], .form input[type=url] { padding: 5px 8px; border: 1px solid #b5b5b0; border-radius: 3px; }
+        button { padding: 5px 12px; border: 1px solid #b5b5b0; border-radius: 3px; background: #fff; cursor: pointer; }
+        button:hover { background: #f3f2ee; }
+        button.primary { background: #a65f00; border-color: #a65f00; color: #fff; }
+        button.danger { color: var(--ko); border-color: #e3a29e; }
+        main { padding: 0 16px 24px; }
+        .note { color: var(--muted); margin: 10px 0; }
+        table { width: 100%; border-collapse: collapse; }
+        th { position: sticky; top: 53px; z-index: 1; background: #fff; text-align: left; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); padding: 8px 6px; }
+        td { border-bottom: 1px solid var(--line); padding: 6px; vertical-align: middle; }
+        tr.off td { color: var(--off); }
+        tr.off img { opacity: .5; }
+        .thumb { display: block; width: 120px; height: 68px; object-fit: cover; background: #eee; }
+        code { font-size: 12px; color: var(--muted); }
+        .dot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; vertical-align: -1px; }
+        .dot.ok { background: var(--ok); } .dot.ko { background: var(--ko); } .dot.off { background: var(--off); }
+        .status-ko { color: var(--ko); }
+        small { color: var(--muted); }
+        a { color: #1d5fa8; }
+        #denied { color: var(--ko); font-size: 16px; }
+        dialog { width: min(560px, calc(100% - 24px)); border: 0; border-radius: 4px; padding: 18px; box-shadow: 0 4px 18px rgba(0,0,0,.35); }
+        dialog::backdrop { background: rgba(0,0,0,.45); }
+        dialog h2 { margin: 0 0 8px; font-size: 18px; }
+        .form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+        .form label { display: grid; gap: 3px; font-weight: 600; }
+        .form label small { font-weight: 400; }
+        .form .wide { grid-column: 1 / -1; }
+        .form input:read-only { background: #f3f2ee; color: var(--muted); }
+        .form .check { display: flex; align-items: center; gap: 6px; }
+        .actions { display: flex; gap: 8px; margin-top: 14px; }
+        #form-error { color: var(--ko); min-height: 1.4em; margin: 10px 0 0; }
+        @media (max-width: 700px) { header, th { position: static; } .hide-sm { display: none; } .form { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Webcams</h1>
+        <span id="summary"></span>
+        <span class="spacer"></span>
+        <label><input type="checkbox" id="only-ko"> Només les que no funcionen</label>
+        <input type="search" id="search" placeholder="Cerca…" aria-label="Cerca">
+        <button id="add-button" class="primary" type="button">Afegir webcam</button>
+    </header>
+
+    <main>
+        <p id="denied" hidden>Accés denegat. <a href="../">Inicia sessió</a> amb un usuari administrador i torna-hi.</p>
+        <p class="note" id="note" hidden>
+            Una webcam no funciona si les últimes 10 imatges són idèntiques, si l'última imatge està buida
+            o si fa més de 6 hores que no n'arriba cap de nova. Els canvis s'apliquen a la propera captura (cada 30 minuts).
+        </p>
+        <table id="table" hidden>
+            <thead>
+                <tr><th>Estat</th><th class="hide-sm">Imatge</th><th>Webcam</th><th class="hide-sm">Última imatge</th><th class="hide-sm">Font</th><th>Activa</th><th></th></tr>
+            </thead>
+            <tbody id="tbody"></tbody>
+        </table>
+    </main>
+
+    <dialog id="edit-dialog">
+        <form id="edit-form" method="dialog">
+            <h2 id="edit-title"></h2>
+            <div class="form">
+                <label class="wide">Nom <input type="text" name="original_name" required maxlength="80"></label>
+                <label class="wide">Nom intern <small>minúscules, números i guions; no es pot canviar</small>
+                    <input type="text" name="name" required pattern="[a-z0-9][a-z0-9\-]{0,59}"></label>
+                <label>Latitud <input type="number" name="lat" step="any" required></label>
+                <label>Longitud <input type="number" name="lon" step="any" required></label>
+                <label class="wide">URL de la imatge <small>buida per a les webcams amb un lector especial a fetch.py</small>
+                    <input type="url" name="url"></label>
+                <label>Font <input type="text" name="source_name" maxlength="80"></label>
+                <label>Web de la font <input type="url" name="source_url"></label>
+                <label class="wide">Webcams properes <small>noms interns separats per comes</small>
+                    <input type="text" name="related"></label>
+                <label class="check wide"><input type="checkbox" name="active"> Activa (es captura i surt al mapa)</label>
+            </div>
+            <p id="form-error"></p>
+            <div class="actions">
+                <button class="primary" type="submit" value="save">Desa</button>
+                <button type="button" id="edit-cancel">Cancel·la</button>
+                <span class="spacer"></span>
+                <button type="button" id="edit-delete" class="danger">Elimina</button>
+            </div>
+        </form>
+    </dialog>
+
+    <script src="js/webcams.js"></script>
+</body>
+</html>

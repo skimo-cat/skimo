@@ -371,55 +371,39 @@ var refusLayer;
 
 var refusIcon = L.icon({
     iconUrl: 'svg/sleep.svg',
-
-    iconSize:     [18, 30], // size of the icon
-    iconAnchor:   [10, 25], // point of the icon which will correspond to marker's location
-    popupAnchor:  [-3, -30] // point from which the popup should open relative to the iconAnchor
+    iconSize:     [18, 18],
+    iconAnchor:   [9, 9],
+    popupAnchor:  [0, -9]
 });
 
-function loadRefus() {
-	let markers = new Array(refus.length);
-	for (let i=0; i<refus.length; i++) {
-		let r = refus[i];
-		let popup_text = "<section><header><h2 class='peak_names'>" + r.name + "</h2>";
-
-		if (r.places) {
-			popup_text += "<div class='refu-people'><img title='Places disponibles' class='refu-people-img' src='img/people.png'>" + r.places + "</div>";
-		}
-		if (r.altitud !== undefined) {
-			popup_text +=  "<a class='peak_height'>(" + r.altitud + "m)</a>";
-		}
-		
-		popup_text += "</header><hr>";
-
-		if (r.guardat !== undefined || r.lliure !== undefined) {
-			if (r.guardat) {
-				popup_text += "<p>Guardat";
-				if (r.lliure) {
-					popup_text += " (disposa de zona lliure)";
-				}
-				popup_text += "</p>";
-			} else {
-				popup_text += "<p>Refugi lliure</p>";
-			}
-		}
-
-		if (r.description) {
-			popup_text += "<p>" + r.description + "</p>";
-		}
-
-		if (r.urls !== undefined && r.urls.length > 0) {
-			popup_text += "<h3><b>Informació:</b></h3><ul class='links'>";
-			for (let x=0; x<r.urls.length; x++) {
-				let link = r.urls[x];
-				popup_text += "<li><a class='route_link' target='_blank' rel='noopener' href='" + link + "'>" + link + "</a></li>";
-			}
-			popup_text += "</ul>";
-		}
-		popup_text += "</section>";
-
-
-		markers[i] = L.marker([r.lat, r.lon], {icon: refusIcon}).bindPopup(popup_text);
+function refuPopup(r) {
+	let html = "<div class='pop'><h3>" + r.name + "</h3><div class='chips'>";
+	if (r.altitud !== undefined) {
+		html += "<span class='chip'>" + Number(r.altitud).toLocaleString('ca') + " m</span>";
 	}
+	if (r.places) {
+		html += "<span class='chip' title='Places'>" + icon('bed') + r.places + " places</span>";
+	}
+	if (r.guardat) {
+		html += "<span class='chip chip-ok'>Guardat</span>";
+		if (r.lliure) {
+			html += "<span class='chip'>Zona lliure</span>";
+		}
+	} else if (r.guardat === false || r.lliure) {
+		html += "<span class='chip chip-warn'>Refugi lliure</span>";
+	}
+	html += "</div>";
+
+	if (r.description) {
+		html += "<p>" + r.description + "</p>";
+	}
+	if (r.urls && r.urls.length > 0) {
+		html += "<ul class='link-list'>" + r.urls.map(linkItem).join("") + "</ul>";
+	}
+	return html + "</div>";
+}
+
+function loadRefus() {
+	let markers = refus.map(r => L.marker([r.lat, r.lon], {icon: refusIcon, title: r.name}).bindPopup(() => refuPopup(r)));
 	refusLayer = L.layerGroup(markers);
 }

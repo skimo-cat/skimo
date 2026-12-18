@@ -13,7 +13,8 @@
   </script>
 
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b5cad">
 
   <title>skimo.cat | Rutes d'esqui de muntanya</title>
   <meta name="description" content="Mapa de rutes d'esquí de muntanya al Pirineu | Excursions amb esqui de muntanya a Catalunya | Skimo a la Cerdanya, Andorra, Tavascan, Vall d'Aran, Aiguestortes, Port del Compte">
@@ -24,228 +25,242 @@
   <meta property="og:description" content="Rutes d'esqui de muntanya al Pirineu">
   <meta property="og:image" content="https://mapa.skimo.cat/img/skimo-cat-logo-2.png">
   <meta property="og:type" content="website">
-  <!--
-  <meta property="og:url" content="/">
 
+  <!-- Open connections early to the servers every visit needs -->
+  <link rel="preconnect" href="https://backend.skimo.cat" crossorigin>
+  <link rel="preconnect" href="https://tile.thunderforest.com">
 
-  <link rel="icon" href="/favicon.ico">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <script>
+    // Local development: `python3 dev/serve.py` proxies the backend through
+    // localhost, so the browser doesn't block the requests (CORS).
+    const DEV = ['localhost', '127.0.0.1'].includes(location.hostname);
+    const BACKEND = DEV ? '/__backend/' : 'https://backend.skimo.cat/';
+    const DATA = DEV ? '/__data/' : 'https://data.skimo.cat/';
+  </script>
 
-  -->
-  <link rel="stylesheet" href="style.css">
-
-   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.3/dist/leaflet.css"
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.3/dist/leaflet.css"
      integrity="sha256-kLaT2GOSpHechhsozzB+flnD+zUyjE2LlfWPgU04xyI="
      crossorigin=""/>
+  <link rel="stylesheet" href="style.css">
+
   <script src="https://unpkg.com/leaflet@1.9.3/dist/leaflet.js"
      integrity="sha256-WBkoXOwTeyKclOHuWtc+i2uENFpDZ9YPdf5Hf+D7ewM="
-     crossorigin=""></script>
-
+     crossorigin="" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet-gpx/1.7.0/gpx.min.js" defer></script>
-
 </head>
 
 <body>
-  <div class="centered-axis-xy" id="wc-overlay" style="visibility:hidden;" onclick="onclickWCOveraly(event)">
-    <img src="/img/icons-cim-card/close.png" id="wc-overlay-close" class="overlay-close">
-    <h2 id="wc-title" class="peak_name"></h2>
-    <div class="spinner" id="wc-spinner"></div>
-    <p class="wc-text" id="wc-error-message" style="display:none;">Error al carregar la imatge</p>
-    <img id="wc-img" onLoad="document.getElementById('wc-spinner').style.display = 'none'; this.style.display = 'block'" onerror="document.getElementById('wc-error-message').style.display = 'inline'; document.getElementById('wc-spinner').style.display = 'none';" style="display: none;" src="">
-    <input id="wc-range" type="range" min=0 max= step=1 value=0 oninput="updateWCImage()" onchange="updateWCImage()"><br>
-    <p id="wc-footer"><span id="wc-date"></span><span  style="float:right;margin-top:0;">Font: <span id="wc-attribution"></span></span></p>
-  </div>
+  <!-- Icons: referenced with <svg><use href="#i-name"/></svg>, no extra requests -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.8-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 15.2 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.3"/></symbol>
+    <symbol id="i-distance" viewBox="0 0 24 24"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></symbol>
+    <symbol id="i-elevation" viewBox="0 0 24 24"><path d="M3 19l6-8 4 5 3-4 5 7zM15 5h5v5M20 5l-5 5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></symbol>
+    <symbol id="i-comment" viewBox="0 0 24 24"><path d="M20.5 12a8.5 8.5 0 0 1-12.4 7.6L3.5 20.5l1-4.3A8.5 8.5 0 1 1 20.5 12z"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M16 17l5-5-5-5M21 12H9"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 4.5h3.5v15H7zM13.5 4.5H17v15h-3.5z" fill="currentColor"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><rect x="2.5" y="6" width="13" height="12" rx="2"/><path d="m15.5 10.5 6-3.5v10l-6-3.5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 21.5 20h-19zM12 10v4.5M12 17.2v.1"/></symbol>
+    <symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 18V6M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="1.8"/></symbol>
+  </svg>
 
-  <div id="plujaoneu-overlay" style="display:none;">
-    <!-- meteocat plujaoneu llegenda -->
-  <div class="legend">
-    <div class="legend-title">Tipus de precipitació</div><div class="legend-scale"><ul class="legend-labels"><li><span style="background-color:#FFC8C8"></span> <span class="label"></span></li><li><span style="background-color:#F8A0A0"></span> <span class="label">Pluja</span></li><li><span style="background-color:#E67070"></span> <span class="label"></span></li><li><span style="background-color:#E65050"></span> <span class="label"></span></li><li><span style="background-color:#C83C3C"></span> <span class="label"></span></li><li><span style="background-color:#A42020"></span> <span class="label"></span></li><li><span style="background-color:#C8FFBE"></span> <span class="label"></span></li><li><span style="background-color:#B4FAAA"></span> <span class="label">Aiguaneu</span></li><li><span style="background-color:#78F573"></span> <span class="label"></span></li><li><span style="background-color:#50F050"></span> <span class="label"></span></li><li><span style="background-color:#37D23C"></span> <span class="label"></span></li><li><span style="background-color:#0FA00F"></span> <span class="label"></span></li><li><span style="background-color:#B4F0FA"></span> <span class="label"></span></li><li><span style="background-color:#96D2FA"></span> <span class="label">Neu</span></li><li><span style="background-color:#50A5F5"></span> <span class="label"></span></li><li><span style="background-color:#3C96F5"></span> <span class="label"></span></li><li><span style="background-color:#2882F0"></span> <span class="label"></span></li><li><span style="background-color:#1464D2"></span> <span class="label"></span></li></ul></div></div>
-    <!-- end meteocat plujaoneu llegenda -->
-    <input id="plujaoneu-range" type="range" min=0 max=29 step=1 value=29 oninput="updatePlujaoNeuTiles()" onchange="updatePlujaoNeuTiles()">
-    <span id="plujaoneu-text"></span>
+  <!-- Top bar: brand + account -->
+  <header id="topbar" class="topbar">
+    <img class="topbar-logo" src="img/skimo-cat-logo-2.png" width="119" height="25" alt="skimo.cat">
+    <div id="account" class="account">
+      <button id="login-button" class="chip-btn" type="button"><svg class="i"><use href="#i-user"/></svg><span class="hide-sm">Inicia sessió</span></button>
+      <span id="user-box" class="user-box" hidden>
+        <svg class="i"><use href="#i-user"/></svg><span id="user-name"></span>
+        <button id="logout-button" class="icon-btn icon-btn-sm" type="button" title="Desconnecta't" aria-label="Desconnecta't"><svg class="i"><use href="#i-logout"/></svg></button>
+      </span>
+    </div>
+  </header>
+
+  <!-- Webcam viewer -->
+  <dialog id="wc-overlay" class="viewer" tabindex="-1">
+    <header class="viewer-head">
+      <div class="viewer-titles">
+        <h2 id="wc-title"></h2>
+        <p class="viewer-sub" id="wc-source">Font: <span id="wc-attribution"></span></p>
+        <p class="viewer-status" id="wc-status" hidden></p>
+      </div>
+      <button class="icon-btn icon-btn-dark" type="button" data-close aria-label="Tanca"><svg class="i"><use href="#i-close"/></svg></button>
+    </header>
+    <div class="viewer-stage">
+      <img id="wc-img" alt="">
+      <div class="spinner" id="wc-spinner"></div>
+      <p class="viewer-error" id="wc-error-message" hidden>Imatge no disponible</p>
+    </div>
+    <div class="viewer-controls">
+      <button id="wc-play" class="icon-btn icon-btn-dark" type="button" aria-label="Reprodueix la seqüència"><svg class="i"><use href="#i-play"/></svg></button>
+      <button id="wc-prev" class="icon-btn icon-btn-dark" type="button" aria-label="Imatge anterior"><svg class="i"><use href="#i-prev"/></svg></button>
+      <input id="wc-range" type="range" min="0" max="0" step="1" value="0" aria-label="Hora de la imatge">
+      <button id="wc-next" class="icon-btn icon-btn-dark" type="button" aria-label="Imatge següent"><svg class="i"><use href="#i-next"/></svg></button>
+      <time id="wc-date" class="viewer-time"></time>
+    </div>
+    <div id="wc-related" class="viewer-related" hidden>
+      <span class="viewer-related-title">Webcams properes</span>
+      <span id="wc-related-list" class="chips"></span>
+    </div>
+  </dialog>
+
+  <!-- Radar -->
+  <div id="plujaoneu-overlay" class="radar-panel" style="display:none;">
+    <div class="radar-head">
+      <strong>Radar de precipitació</strong>
+      <span id="plujaoneu-text" class="radar-time"></span>
+    </div>
+    <div class="radar-legend">
+      <span><i class="ramp ramp-rain"></i>Pluja</span>
+      <span><i class="ramp ramp-sleet"></i>Aiguaneu</span>
+      <span><i class="ramp ramp-snow"></i>Neu</span>
+    </div>
+    <input id="plujaoneu-range" type="range" min=0 max=29 step=1 value=29 oninput="updatePlujaoNeuTiles()" onchange="updatePlujaoNeuTiles()" aria-label="Hora del radar">
   </div>
 
   <!-- Login -->
-  <div class="centered-axis-xy overlay login-overlay" id="login-overlay" style="visibility: hidden;">
-    <img src="/img/icons-cim-card/close.png" id="login-overlay-close" class="overlay-close">
-    <h2>Inicia Sessió</h2>
-    <form id="login-form" class="login-form" action="">
-      <label for="login-username">Usuari o Email</label>
-      <input type="text" name="login-username" id="login-username" placeholder="">
-      <br/>
-      <label for="login-password">Contrasenya</label>
-      <input type="password" name="login-password" id="login-password" placeholder="">
-      <br/>
-      <input type="submit" class="login-submit-btn" value="Inicia Sessió">
-    </form>
-
-    <p id="login-error-message" class="form-error-message"></p>
-  </div>
-
-<!-- Register -->
-  <div class="centered-axis-xy overlay login-overlay" id="register-overlay" style="visibility: hidden;">
-    <img src="/img/icons-cim-card/close.png" id="register-overlay-close" class="overlay-close">
-    <h2>Registra't</h2>
-    <form id="register-form" class="login-form" action="">
-      <label for="register-email">Email</label>
-      <input type="email" name="register-email" id="register-email" placeholder="correu@domini.com">
-      <br/>
-      <label for="register-username">Usuari</label>
-      <input type="text" name="register-username" id="register-username" placeholder="">
-      <br/>
-      <label for="register-password">Contrasenya</label>
-      <input type="password" name="register-password" id="register-password" placeholder="">
-      <br/>
-      <input type="submit" class="login-submit-btn" value="Registrar-se">
-    </form>
-
-    <p id="register-error-message" class="form-error-message"></p>
-  </div>
-
-
-<!-- Dificultat -->
-  <div class="centered-axis-xy overlay login-overlay" id="dificultat-overlay" style="visibility: hidden;">
-    <img src="/img/icons-cim-card/close.png" id="dificultat-overlay-close" class="overlay-close">
-    <h2>Afegeix dificultat</h2>
-
-    <p>
-      <b>Cim:</b> <span id="dificultat-cim-nom"></span>
-    </p>
-
-    <div id="dificultat-selects-container">
-      <section class="section-select-dificultat">
-        <label for="dificultat-alpina-select">Dificultat Alpina</label>
-        <select id="dificultat-alpina-select" form="dificultat-form">
-          <option value="1">Fàcil</option>
-          <option value="2">Moderada</option>
-          <option value="3">Avançada</option>
-          <option value="4">Difícil</option>
-          <option value="5">Molt Difícil</option>
-        </select>
-      </section>
-
-      <section class="section-select-dificultat">
-        <label for="dificultat-esqui-select">Dificultat Esqui</label>
-        <select id="dificultat-esqui-select" form="dificultat-form">
-          <option value="1">Fàcil (S1)</option>
-          <option value="2">Moderada (S2)</option>
-          <option value="3">Avançada (S3)</option>
-          <option value="4">Difícil (S4)</option>
-          <option value="5">Molt Difícil (S5)</option>
-        </select>
-      </section>
-
-      <section class="section-select-dificultat">
-        <label for="dificultat-fisica-select">Dificultat Física</label>
-        <select id="dificultat-fisica-select" form="dificultat-form">
-          <option value="1">Fàcil</option>
-          <option value="2">Moderada</option>
-          <option value="3">Avançada</option>
-          <option value="4">Difícil</option>
-          <option value="5">Molt Difícil</option>
-        </select>
-      </section>
-    </div>
-
-    <form id="dificultat-form" action="">
-      <input id="dificultat-form-button" type="submit" class="dificultat-submit-btn" value="Enviar">
-      <input type="submit" class="dificultat-submit-btn" value="Cancel·lar">
-    </form>
-
-    <p id="dificultat-error-message" class="form-error-message"></p>
-
-  </div>
-
-
-  <!-- Cim info overlay -->
-  <div id="cim-info-overlay" class="overlay" style="visibility: hidden;">
-    <img src="/img/icons-cim-card/close.png" id="cim-overlay-close" class="overlay-close">
-    <div class="cim-card">
-      <header class="card-cim-header">
-        <h3 class="card-cim-name"><span id="card-inner-cim-name">Puigmal</span><span class="card-cim-height">2910</span></h3>
-        <div id="route-selector">
-          <!--<div class='box route-select-btn' style='color:blue'>&#9632;</div>
-          <div class='box route-select-btn' style='color:red'>&#9632;</div>
-          -->
-        </div>
+  <dialog id="login-overlay" class="modal">
+    <form id="login-form" class="form">
+      <header class="modal-head">
+        <h2>Inicia sessió</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Tanca"><svg class="i"><use href="#i-close"/></svg></button>
       </header>
-      <section class="card-cim-route">
-        <h2 class="card-cim-route-title">Vessant francesa</h2>
-        <p class="cim-card-route-description" id="cim-card-route-description">Pujada i baixada per l'estació d'esquí. Itinerari d'iniciació</p>
+      <label for="login-username">Usuari o email</label>
+      <input type="text" name="login-username" id="login-username" autocomplete="username" required autofocus>
+      <label for="login-password">Contrasenya</label>
+      <input type="password" name="login-password" id="login-password" autocomplete="current-password" required>
+      <p id="login-error-message" class="form-error-message" role="alert"></p>
+      <button type="submit" class="btn btn-primary btn-block">Inicia sessió</button>
+      <p class="form-switch">No tens compte? <a id="register-button" href="#">Registra't</a></p>
+    </form>
+  </dialog>
 
-        <!-- Wrapper to be able to set a margin-top on ressenyes -->
-        <div>
-          <!-- Info -->
-          <section id="route-data" class="card-cim-section">
-            <div class="card-cim-route-item"><img src="/img/icons-cim-card/home.png" /><span id="cim-route-start">Pistes d'esqui Puigmal</span></div>
-            <div class="card-cim-route-item"><img src="/img/icons-cim-card/distance.png" /><span id="cim-route-distance">15km</span></div>
-            <div class="card-cim-route-item"><img src="/img/icons-cim-card/elevation.png"><span id="cim-route-elevation">1000m</span></div>
+  <!-- Register -->
+  <dialog id="register-overlay" class="modal">
+    <form id="register-form" class="form">
+      <header class="modal-head">
+        <h2>Registra't</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Tanca"><svg class="i"><use href="#i-close"/></svg></button>
+      </header>
+      <label for="register-email">Email</label>
+      <input type="email" name="register-email" id="register-email" placeholder="correu@domini.com" autocomplete="email" required autofocus>
+      <label for="register-username">Usuari</label>
+      <input type="text" name="register-username" id="register-username" autocomplete="username" required>
+      <label for="register-password">Contrasenya</label>
+      <input type="password" name="register-password" id="register-password" autocomplete="new-password" required>
+      <p id="register-error-message" class="form-error-message" role="alert"></p>
+      <button type="submit" class="btn btn-primary btn-block">Crea el compte</button>
+      <p class="form-switch">Ja tens compte? <a id="register-to-login" href="#">Inicia sessió</a></p>
+    </form>
+  </dialog>
 
-          </section>
+  <!-- Dificultat -->
+  <dialog id="dificultat-overlay" class="modal">
+    <form id="dificultat-form" class="form">
+      <header class="modal-head">
+        <h2>Valora la dificultat</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Tanca"><svg class="i"><use href="#i-close"/></svg></button>
+      </header>
+      <p class="modal-sub"><span id="dificultat-cim-nom"></span></p>
 
-          <!-- Dificultats -->
-          <section class="card-cim-section">
-            <div id="card-cim-dificultats">
-              <div class="card-cim-dificultat-item">
-                <h3 class="card-cim-dificultat-title">Dificultat alpina</h3>
-                <div class="progress-bar">
-                  <span id="progress-bar-dificultat-alpina" class="progress-bar-fill" style="width: 0%;"></span>
-                </div>
-              </div>
+      <label for="dificultat-alpina-select">Dificultat alpina</label>
+      <select id="dificultat-alpina-select">
+        <option value="1">1 · Fàcil</option>
+        <option value="2">2 · Moderada</option>
+        <option value="3">3 · Avançada</option>
+        <option value="4">4 · Difícil</option>
+        <option value="5">5 · Molt difícil</option>
+      </select>
 
-              <div class="card-cim-dificultat-item">
-                <h3 class="card-cim-dificultat-title">Dificultat Esquí</h3>
-                <div class="progress-bar">
-                  <span id="progress-bar-dificultat-esqui" class="progress-bar-fill" style="width: 0%;"></span>
-                </div>
-              </div>
+      <label for="dificultat-esqui-select">Dificultat d'esquí</label>
+      <select id="dificultat-esqui-select">
+        <option value="1">S1 · Fàcil</option>
+        <option value="2">S2 · Moderada</option>
+        <option value="3">S3 · Avançada</option>
+        <option value="4">S4 · Difícil</option>
+        <option value="5">S5 · Molt difícil</option>
+      </select>
 
-              <div class="card-cim-dificultat-item">
-                <h3 class="card-cim-dificultat-title">Dificultat Fisica</h3>
-                <div class="progress-bar">
-                  <span id="progress-bar-dificultat-fisica" class="progress-bar-fill" style="width: 0%;"></span>
-                </div>
-              </div>
-            </div>
-          </section>
+      <label for="dificultat-fisica-select">Dificultat física</label>
+      <select id="dificultat-fisica-select">
+        <option value="1">1 · Fàcil</option>
+        <option value="2">2 · Moderada</option>
+        <option value="3">3 · Avançada</option>
+        <option value="4">4 · Difícil</option>
+        <option value="5">5 · Molt difícil</option>
+      </select>
+
+      <p id="dificultat-error-message" class="form-error-message" role="alert"></p>
+      <div class="form-actions">
+        <button type="button" class="btn" data-close>Cancel·la</button>
+        <button id="dificultat-form-button" type="submit" class="btn btn-primary">Envia</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Cim info panel (side panel on desktop, bottom sheet on mobile) -->
+  <aside id="cim-info-overlay" class="panel" hidden>
+    <header class="panel-head">
+      <div>
+        <h2 class="cim-name" id="card-inner-cim-name"></h2>
+        <p class="cim-sub"><span class="card-cim-height"></span> m</p>
+      </div>
+      <button id="cim-overlay-close" class="icon-btn" type="button" aria-label="Tanca"><svg class="i"><use href="#i-close"/></svg></button>
+    </header>
+
+    <div class="panel-body">
+      <section id="cim-avalanche" class="aval" aria-live="polite"></section>
+
+      <nav id="route-selector" class="route-tabs" aria-label="Rutes"></nav>
+
+      <section class="route">
+        <h3 class="card-cim-route-title route-title"></h3>
+        <p class="route-desc" id="cim-card-route-description"></p>
+
+        <dl id="route-data" class="stats">
+          <div class="stat"><dt><svg class="i"><use href="#i-pin"/></svg>Inici</dt><dd id="cim-route-start"></dd></div>
+          <div class="stat"><dt><svg class="i"><use href="#i-distance"/></svg>Distància</dt><dd id="cim-route-distance"></dd></div>
+          <div class="stat"><dt><svg class="i"><use href="#i-elevation"/></svg>Desnivell</dt><dd id="cim-route-elevation"></dd></div>
+        </dl>
+
+        <div class="section-title-row">
+          <h4 class="section-title">Dificultat <small>valoració dels usuaris</small></h4>
+          <button id="cim-card-dificultat-rate-btn" class="btn" type="button"><svg class="i"><use href="#i-star"/></svg>Valora</button>
+        </div>
+        <div id="card-cim-dificultats" class="difficulty">
+          <div class="dif-row"><span>Alpina</span><span class="meter"><span id="progress-bar-dificultat-alpina" class="meter-fill"></span></span><span id="dif-value-alpina" class="dif-value">–</span></div>
+          <div class="dif-row"><span>Esquí</span><span class="meter"><span id="progress-bar-dificultat-esqui" class="meter-fill"></span></span><span id="dif-value-esqui" class="dif-value">–</span></div>
+          <div class="dif-row"><span>Física</span><span class="meter"><span id="progress-bar-dificultat-fisica" class="meter-fill"></span></span><span id="dif-value-fisica" class="dif-value">–</span></div>
         </div>
 
-        <!-- Ressenyes -->
-        <section id="card-cim-ressenyes" class="card-cim-section">
-          <h2>Ressenyes</h2>
-          <ul id="card-cim-route-links">
-          </ul>
+        <section id="card-cim-ressenyes">
+          <h4 class="section-title">Ressenyes</h4>
+          <ul id="card-cim-route-links" class="link-list"></ul>
         </section>
-
-        <footer>
-          <div id="cim-card-dificultat-rate-btn" class="cim-card-btn"><img src="/img/icons-cim-card/vote.png" />Opina sobre la dificultat</div>
-          <a target="_blank" id="cim-card-comment-btn" class="cim-card-btn"><img src="/img/icons-cim-card/comment.png" />Comenta</a>
-        </footer>
-
       </section>
     </div>
-  </div>
 
+    <footer class="panel-foot">
+      <a id="cim-card-comment-btn" class="btn btn-primary" target="_blank" rel="noopener"><svg class="i"><use href="#i-comment"/></svg>Comenta</a>
+    </footer>
+  </aside>
 
-  <div id="logo-overlay">
-    <p id="login-register-text">
-      <a id="login-button">Inicia Sessió</a> / <a id="register-button">Registra't</a>
-    </p>
-    <img src="img/skimo-cat-logo-2.png">
-  </div>
+  <div id="map"></div>
 
-  <div id="map">
-  </div>
-
-  <script src="js/gruix_neu.js"></script>
-  <script src="js/refus.js"></script>
-  <script src="js/webcams.js"></script>
-  <script src="js/plujaoneu.js"></script>
-  <script src="js/bpa.js"></script>
-  <script src="js/api.js"></script>
-  <script src="js/cims.js"></script>
-  <script src="js/cim-card-controller.js"></script>
-  <script src="js/map.js"></script>
+  <script src="js/gruix_neu.js" defer></script>
+  <script src="js/refus.js" defer></script>
+  <script src="js/webcams.js" defer></script>
+  <script src="js/plujaoneu.js" defer></script>
+  <script src="js/bpa.js" defer></script>
+  <script src="js/api.js" defer></script>
+  <script src="js/cims.js" defer></script>
+  <script src="js/cim-card-controller.js" defer></script>
+  <script src="js/map.js" defer></script>
 </body>
 </html>

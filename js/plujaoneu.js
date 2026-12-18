@@ -76,10 +76,6 @@ function setRangeValues() {
 	}
 }
 
-function logoOverlaps() {
-	return window.innerWidth < 445;
-}
-
 function setDateText(r) {
 	let t = new Date(r.utctime);
 	let dia = t.getDate();
@@ -87,7 +83,7 @@ function setDateText(r) {
 	let mes = t.getMonth() + 1;
 	let hora = t.getHours();
 	let min = t.getMinutes();
-	document.getElementById("plujaoneu-text").innerHTML = fillTo(dia, 2) + "/" + fillTo(mes, 2) + "/" + any + " " + fillTo(hora, 2) + ":" + fillTo(min, 2);
+	document.getElementById("plujaoneu-text").textContent = fillTo(dia, 2) + "/" + fillTo(mes, 2) + " " + fillTo(hora, 2) + ":" + fillTo(min, 2);
 }
 
 function onLayerAddPlujaoNeu(e) {
@@ -95,9 +91,6 @@ function onLayerAddPlujaoNeu(e) {
 	let r = range_values[max_range_steps - 1 - range_element.value];
 	setDateText(r);
 	document.getElementById('plujaoneu-overlay').style.display = 'block';
-	if (logoOverlaps()) {
-		document.getElementById('logo-overlay').style.display = 'none';
-	}
 }
 
 function updatePlujaoNeuTiles () {
@@ -109,5 +102,4 @@ function updatePlujaoNeuTiles () {
 
 function onRemoveLayerAddPlujaoNeu(e) {
 	document.getElementById('plujaoneu-overlay').style.display = 'none';
-	document.getElementById('logo-overlay').style.display = 'block';
 }

@@ -1,5 +1,4 @@
-const GN_BASE_DOMAIN = 'https://data.skimo.cat/'
-const GN_DATA_URL = GN_BASE_DOMAIN + '/GN.json'
+const GN_DATA_URL = DATA + 'GN.json'
 
 var GNPopups = [];
 var GNLayer = L.layerGroup();

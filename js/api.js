@@ -1,15 +1,8 @@
-const API_DOMAIN = "https://backend.skimo.cat/api/";
+const API_DOMAIN = BACKEND + "api/";
 
 var CURRENT_USERNAME = null;
 var SELECTED_CIM = null;
 var SELECTED_ROUTE = null;
-
-const overlays_ids = [
-    'login-overlay',
-    'register-overlay',
-    'dificultat-overlay',
-    'wc-overlay'
-]
 
 const catched_dificultats = {}
 
@@ -30,28 +23,50 @@ function setMessage(id, text) {
     document.getElementById(id).textContent = text;
 }
 
+// ----- Small UI helpers shared by the scripts -----
+function icon(name) {
+    return '<svg class="i" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
+}
 
+function escapeHTML(text) {
+    return String(text).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+}
+
+// <li> with a link shown as "domain.com  /path…" instead of a long raw URL
+function linkItem(url) {
+    let host = url, path = "";
+    try {
+        let u = new URL(url);
+        host = u.hostname.replace(/^www\./, "");
+        path = decodeURIComponent(u.pathname + u.search).replace(/^\/$/, "");
+    } catch (e) {}
+    return '<li><a href="' + escapeHTML(url) + '" target="_blank" rel="noopener"><strong>' + escapeHTML(host) +
+        '</strong><span class="link-path">' + escapeHTML(path) + '</span>' + icon('external') + '</a></li>';
+}
+
+
+// Modals are native <dialog>s: Esc, focus and the backdrop come for free
 function closeAllOverlays() {
-    for (let i=0; i<overlays_ids.length; i++) {
-        document.getElementById(overlays_ids[i]).style.visibility='hidden';
-    }
+    document.querySelectorAll('dialog[open]').forEach(d => d.close());
+}
+
+function openDialog(id) {
+    closeAllOverlays();
+    document.getElementById(id).showModal();
 }
 
 function openLoginOverlay(e) {
-    closeAllOverlays();
-    document.getElementById('login-overlay').style.visibility='visible';
-    document.getElementById('register-overlay').style.visibility='hidden';
+    if (e) e.preventDefault();
+    openDialog('login-overlay');
 }
 
 function openRegisterOverlay(e) {
-    closeAllOverlays();
-    document.getElementById('register-overlay').style.visibility='visible';
-    document.getElementById('login-overlay').style.visibility='hidden';
+    if (e) e.preventDefault();
+    openDialog('register-overlay');
 }
 
-function openDificultatOverlay(id_ruta) {
-    closeAllOverlays();
-    document.getElementById('dificultat-overlay').style.visibility='visible';
+function openDificultatOverlay() {
+    openDialog('dificultat-overlay');
     let cim = getSelectedCim();
     document.getElementById('dificultat-cim-nom').textContent = cim ? cim.name : "";
 
@@ -127,7 +142,7 @@ function handleLoginForm(e) {
                 }
                 getCurrentUsername();
                 setMessage('login-error-message', "");
-                document.getElementById('login-overlay').style.visibility='hidden';
+                document.getElementById('login-overlay').close();
             });
         } else {
             setMessage("login-error-message", "Error del servidor");
@@ -148,9 +163,7 @@ function logoutHandler(e) {
     .then(function (response) {
         if (response.ok) {
             CURRENT_USERNAME = null;
-            document.getElementById('login-register-text').innerHTML = '<a id="login-button">Inicia Sessió</a> / <a id="register-button">Registra\'t</a>';
-            document.getElementById('login-button').addEventListener('click', openLoginOverlay);
-            document.getElementById('register-button').addEventListener('click', openRegisterOverlay);
+            showAccount();
         } else {
             alert("Error del servidor");
         }
@@ -162,12 +175,6 @@ function logoutHandler(e) {
 
 function handleDificultatForm(e) {
     e.preventDefault();
-
-    if (e.submitter.value !== "Enviar") {
-        document.getElementById('dificultat-overlay').style.visibility='hidden';
-        setMessage('dificultat-error-message', "");
-        return;
-    }
 
     let alpina = document.getElementById('dificultat-alpina-select').value;
     let esqui = document.getElementById('dificultat-esqui-select').value;
@@ -191,7 +198,7 @@ function handleDificultatForm(e) {
                     return;
                 }
                 setMessage('dificultat-error-message', "");
-                document.getElementById('dificultat-overlay').style.visibility='hidden';
+                document.getElementById('dificultat-overlay').close();
                 catched_dificultats[route_id] = undefined;
                 setDificultatFromRoute(route_id);
             });
@@ -221,14 +228,7 @@ function getCurrentUsername() {
                     return;
                 }
                 CURRENT_USERNAME = data.user.username;
-                // Username is user-controlled: never inject it as HTML
-                let container = document.getElementById('login-register-text');
-                container.textContent = "Hola, " + CURRENT_USERNAME;
-                let logout_button = document.createElement('a');
-                logout_button.id = 'logout-button';
-                logout_button.textContent = 'Desconnectar-se';
-                logout_button.addEventListener('click', logoutHandler);
-                container.appendChild(logout_button);
+                showAccount();
             });
         } else {
             console.log("Error del servidor");
@@ -242,6 +242,15 @@ function getCurrentUsername() {
 
 function roundDificultat(value) {
     return (value === null || value === undefined) ? "?" : Math.round(value * 10) / 10;
+}
+
+// Top bar: login button, or the user's name and a logout button
+function showAccount() {
+    let logged = CURRENT_USERNAME !== null;
+    document.getElementById('login-button').hidden = logged;
+    document.getElementById('user-box').hidden = !logged;
+    // Username is user-controlled: text only, never HTML
+    document.getElementById('user-name').textContent = logged ? CURRENT_USERNAME : "";
 }
 
 function setDificultatFromRoute(route_id) {
@@ -279,13 +288,21 @@ function setDificultatFromRoute(route_id) {
 
 // Handlers
 document.getElementById('login-button').addEventListener('click', openLoginOverlay);
-document.getElementById('login-overlay-close').addEventListener('click', closeAllOverlays);
-document.getElementById('register-overlay-close').addEventListener('click', closeAllOverlays);
-document.getElementById('dificultat-overlay-close').addEventListener('click', closeAllOverlays);
-document.getElementById('wc-overlay-close').addEventListener('click', closeAllOverlays);
 document.getElementById('register-button').addEventListener('click', openRegisterOverlay);
+document.getElementById('register-to-login').addEventListener('click', openLoginOverlay);
+document.getElementById('logout-button').addEventListener('click', logoutHandler);
 document.getElementById('login-form').addEventListener('submit', handleLoginForm);
 document.getElementById('register-form').addEventListener('submit', handleRegisterForm);
 document.getElementById('cim-card-dificultat-rate-btn').addEventListener('click', openDificultatOverlay);
 document.getElementById('dificultat-form').addEventListener('submit', handleDificultatForm);
+
+// Any [data-close] button closes its dialog; so does a click on the backdrop
+document.addEventListener('click', function (e) {
+    if (e.target.closest('[data-close]')) {
+        e.target.closest('dialog').close();
+    } else if (e.target.tagName === 'DIALOG') {
+        e.target.close();
+    }
+});
+
 getCurrentUsername();

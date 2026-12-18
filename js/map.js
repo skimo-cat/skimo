@@ -49,15 +49,21 @@ const ortoHibridaICGC = L.tileLayer('https://geoserveis.icgc.cat/servei/cataluny
 });
 // ----
 
-var map = L.map('map', {layers: [outdoors_layer]})
+var map = L.map('map', {layers: [outdoors_layer], zoomControl: false});
+L.control.zoom({position: 'bottomright'}).addTo(map);
 map.on('load', function() {
     loadWebcams();
     loadRefus();
     getBPAData();
 });
-map.setView([41.75, 1.65], 8);
-// refusLayer selected by default
-//map.addLayer(refusLayer);
+// Start framing the Pyrenees, where all the cims are (adapts to the screen size)
+// Initial view only (the map never moves on its own afterwards).
+// On narrow screens fitting the whole range zooms out too far: show the Catalan Pyrenees.
+if (window.innerWidth < 600) {
+    map.setView([42.5, 1.25], 8);
+} else {
+    map.fitBounds([[42.15, -0.55], [42.85, 2.3]]);
+}
 
 var baseMaps = {
     "Relleu topogràfic": outdoors_layer,
@@ -99,14 +105,21 @@ var layerControl = L.control.layers(baseMaps, overlayMaps).addTo(map);
 
 var cimIcon = L.icon({
     iconUrl: 'svg/pic.svg',
-    iconSize:     [29, 57], // size of the icon
-    iconAnchor:   [10, 25], // point of the icon which will correspond to marker's location
-    popupAnchor:  [-3, -30] // point from which the popup should open relative to the iconAnchor
+    iconSize:     [28, 36],
+    iconAnchor:   [14, 35],
+    popupAnchor:  [0, -32]
 });
 
+var cimIconSelected = L.icon({
+    iconUrl: 'svg/pic-selected.svg',
+    iconSize:     [36, 46],
+    iconAnchor:   [18, 45],
+    popupAnchor:  [0, -42]
+});
 
 var markers = [];
 var gpx_open = [];
+var selected_marker = null;
 
 function clearOpenTracks() {
     let track;
@@ -130,13 +143,51 @@ function showCimTracks(cim) {
                     shadowUrl: ''
                 },
                 polyline_options: {
-                    color: GPX_COLORS[j % GPX_COLORS.length]
+                    color: GPX_COLORS[j % GPX_COLORS.length],
+                    weight: 4,
+                    opacity: 0.9,
+                    // Don't let a click on the track reach the map (which would close the panel)
+                    bubblingMouseEvents: false
                 }
-            });
+            }).on('loaded', () => highlightSelectedTrack());
+            // Clicking a track selects its route in the panel
+            route.gpx_object.on('click', () => setRouteOnCimCard(route));
         }
         route.gpx_object.addTo(map);
         gpx_open.push(route.gpx_object);
     }
+    highlightSelectedTrack();
+}
+
+// The selected route's track is drawn on top and thicker; the others thinner
+function highlightSelectedTrack() {
+    let cim = getSelectedCim();
+    if (!cim) return;
+    for (let route of cim.routes) {
+        if (!route.gpx_object) continue;
+        let selected = route.id === SELECTED_ROUTE;
+        route.gpx_object.setStyle({weight: selected ? 6 : 4, opacity: selected ? 1 : 0.7});
+        if (selected && map.hasLayer(route.gpx_object)) route.gpx_object.bringToFront();
+    }
+}
+
+function selectCim(cim, marker) {
+    deselectCim();
+    SELECTED_CIM = cim.id;
+    selected_marker = marker;
+    marker.setIcon(cimIconSelected).setZIndexOffset(1000);
+    createCimCard(cim);
+    showCimTracks(cim);
+}
+
+function deselectCim() {
+    clearOpenTracks();
+    if (selected_marker) {
+        selected_marker.setIcon(cimIcon).setZIndexOffset(0);
+        selected_marker = null;
+    }
+    SELECTED_CIM = null;
+    SELECTED_ROUTE = null;
 }
 
 function setMarkers() {
@@ -147,17 +198,17 @@ function setMarkers() {
 
     for (let i=0; i<cims.length; i++) {
         let cim = cims[i];
-        markers.push(L.marker([cim.lat, cim.lon], {icon: cimIcon}).addTo(map).on('click', function (e) {
-            SELECTED_CIM = cim.id;
-            clearOpenTracks();
-            createCimCard(cim);
-            showCimTracks(cim);
-        }));
+        let marker = L.marker([cim.lat, cim.lon], {icon: cimIcon, title: cim.name, riseOnHover: true}).addTo(map);
+        marker.on('click', () => selectCim(cim, marker));
+        markers.push(marker);
     }
 }
 
 
+// Clicking the map (not a marker) dismisses the cim panel
 map.on('click', function(event) {
-    clearOpenTracks();
+    if (!document.getElementById('cim-info-overlay').hidden) {
+        closeCimCard();
+    }
     closeAllOverlays();
 });

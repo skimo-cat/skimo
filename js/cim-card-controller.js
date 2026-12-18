@@ -1,118 +1,111 @@
+const DIFICULTATS = ['alpina', 'esqui', 'fisica'];
+
 function setDificultatOnCimCard(alpina, esqui, fisica) {
-    if (!alpina || alpina == '?') alpina = 0;
-    if (!esqui || esqui == '?') esqui = 0;
-    if (!fisica || fisica == '?') fisica = 0;
-
-    document.getElementById('progress-bar-dificultat-alpina').style.width = ((alpina/5) * 100) + "%";
-    document.getElementById('progress-bar-dificultat-esqui').style.width = ((esqui/5) * 100) + "%";
-    document.getElementById('progress-bar-dificultat-fisica').style.width = ((fisica/5) * 100) + "%";
+    let values = {alpina: alpina, esqui: esqui, fisica: fisica};
+    for (let key of DIFICULTATS) {
+        let v = values[key];
+        let known = typeof v === 'number' && v > 0;
+        let pct = known ? (v / 5) * 100 : 0;
+        let fill = document.getElementById('progress-bar-dificultat-' + key);
+        fill.style.width = pct + "%";
+        fill.style.setProperty('--pct', pct);
+        document.getElementById('dif-value-' + key).textContent = known ? v.toLocaleString('ca') : '–';
+    }
 }
-
 
 function resetDificultatOnCimCard() {
-    document.getElementById('progress-bar-dificultat-alpina').style.width = "0%";
-    document.getElementById('progress-bar-dificultat-esqui').style.width = "0%";
-    document.getElementById('progress-bar-dificultat-fisica').style.width = "0%";
+    setDificultatOnCimCard(null, null, null);
 }
 
-function setRouteOnCimCard(title, description, start, distance, elevation, route_id, links) {
-    SELECTED_ROUTE = route_id;
-    // Reset all boxes
-    let boxes = document.getElementsByClassName("route-select-btn");
-    for (let i=0; i<boxes.length; i++) {
-        boxes[i].style.fontSize = "xx-large";
+function formatNumber(value, unit) {
+    if (value === null || value === undefined || value === '' || value === '?' || isNaN(value)) {
+        return '–';
     }
+    return Number(value).toLocaleString('ca') + ' ' + unit;
+}
 
-    // Reset dificultat bars
+function setRouteOnCimCard(route) {
+    SELECTED_ROUTE = route.id;
+
+    document.querySelectorAll('.route-tab').forEach(tab => {
+        tab.setAttribute('aria-selected', tab.dataset.route == route.id ? 'true' : 'false');
+    });
+
     resetDificultatOnCimCard();
 
-    if (!title || title == 'null') {
-        title = "";
-    }
-    if (!description || description == 'null') {
-        description = "";
-    }
-    if (!start || start == 'null') {
-        start = "N/D";
-    }
-    if (distance === null || distance === undefined || distance === '') {
-        distance = '?';
-    }
-    if (elevation === null || elevation === undefined || elevation === '') {
-        elevation = '?';
-    }
-
-    document.getElementsByClassName("card-cim-route-title")[0].innerHTML = title;
+    // Route name and description are written by admins and may contain HTML
+    let description = (route.description && route.description != 'null') ? route.description : "";
     document.getElementById("cim-card-route-description").innerHTML = description;
 
-    document.getElementById("cim-route-start").textContent = start;
-    document.getElementById("cim-route-distance").innerHTML = distance + ((distance != '?') ? 'km' : '');
-    document.getElementById("cim-route-elevation").innerHTML = elevation + ((elevation != '?') ? 'm' : '');
+    document.getElementById("cim-route-start").textContent = (route.origin && route.origin != 'null') ? route.origin : "–";
+    document.getElementById("cim-route-distance").textContent = formatNumber(route.distance, 'km');
+    document.getElementById("cim-route-elevation").textContent = formatNumber(route.elevation, 'm');
 
+    let links = route.links || [];
+    document.getElementById("card-cim-ressenyes").hidden = links.length === 0;
+    document.getElementById("card-cim-route-links").innerHTML = links.map(linkItem).join("");
 
-    if (!links) links = [];
-    document.getElementById("card-cim-route-links").innerHTML = "";
-    for (let i=0; i<links.length; i++) {
-        let link_box = document.createElement("li");
-        let a = document.createElement("a");
-        a.className = "route_link";
-        a.target = "_blank";
-        a.rel = "noopener";
-        a.href = links[i];
-        a.textContent = links[i];
-        link_box.appendChild(a);
-        document.getElementById("card-cim-route-links").appendChild(link_box);
-    }
-
-
-    let selected_box = document.getElementById("card-cim-route-" + route_id);
-    if (selected_box) {
-        selected_box.style.fontSize = "xxx-large";
-        setDificultatFromRoute(route_id);
-    }
+    setDificultatFromRoute(route.id);
+    highlightSelectedTrack();
 }
 
 function createCimCard(cim) {
-    let id = cim.id;
     let routes = cim.routes;
-    let num_routes = routes.length;
 
-    // ----- Header -----
     document.getElementById("card-inner-cim-name").textContent = cim.name;
-    document.getElementsByClassName("card-cim-height")[0].textContent = cim.height;
+    document.getElementsByClassName("card-cim-height")[0].textContent = Number(cim.height).toLocaleString('ca');
+
     let comment_btn = document.getElementById("cim-card-comment-btn");
     if (cim.main_url) {
         comment_btn.href = cim.main_url;
-        comment_btn.style.display = "";
+        comment_btn.hidden = false;
     } else {
         comment_btn.removeAttribute("href");
-        comment_btn.style.display = "none";
+        comment_btn.hidden = true;
     }
 
-    document.getElementById("route-selector").innerHTML = "";
-    for (let i=0; i<num_routes; i++) {
-        let route = routes[i];
+    renderAvalancheInfo(cim);
 
-        let route_box = document.createElement("div");
-        route_box.innerHTML = "&#9632;";
-        route_box.style.color = GPX_COLORS[i % GPX_COLORS.length];
-        route_box.setAttribute("class", "box route-select-btn");
-        route_box.setAttribute("id", "card-cim-route-" + route.id);
-        route_box.addEventListener("click", function() {
-            setRouteOnCimCard(route.name, route.description, route.origin, route.distance, route.elevation, route.id, route.links);
+    // One route: show its name as a title. Several: one tab per route,
+    // coloured like its track on the map.
+    let title = document.getElementsByClassName("card-cim-route-title")[0];
+    title.textContent = (routes.length === 1 && routes[0].name) ? routes[0].name : "";
+
+    let selector = document.getElementById("route-selector");
+    selector.innerHTML = "";
+    if (routes.length > 1) {
+        routes.forEach((route, i) => {
+            let tab = document.createElement("button");
+            tab.type = "button";
+            tab.className = "route-tab";
+            tab.dataset.route = route.id;
+            tab.style.setProperty('--route-color', GPX_COLORS[i % GPX_COLORS.length]);
+            tab.innerHTML = '<span class="swatch"></span>';
+            tab.append(route.name || ("Ruta " + (i + 1)));
+            tab.addEventListener("click", () => setRouteOnCimCard(route));
+            selector.appendChild(tab);
         });
-
-        document.getElementById("route-selector").appendChild(route_box);
-
     }
 
-    // setRouteOnCimCard also loads the route's dificultat
-    setRouteOnCimCard(routes[0].name, routes[0].description, routes[0].origin, routes[0].distance, routes[0].elevation, routes[0].id, routes[0].links);
+    setRouteOnCimCard(routes[0]);
 
-    document.getElementById("cim-info-overlay").style.visibility = 'visible';
+    let panel = document.getElementById("cim-info-overlay");
+    panel.hidden = false;
+    panel.querySelector('.panel-body').scrollTop = 0;
+    document.body.classList.add('panel-open');
 }
 
-// Event handlers
-document.getElementById("cim-overlay-close").onclick = function() {
-    document.getElementById("cim-info-overlay").style.visibility = 'hidden';
+function closeCimCard() {
+    document.getElementById("cim-info-overlay").hidden = true;
+    document.body.classList.remove('panel-open');
+    deselectCim();
 }
+
+document.getElementById("cim-overlay-close").addEventListener('click', closeCimCard);
+
+document.addEventListener('keydown', function (e) {
+    // Esc closes the cim panel when no dialog is open (dialogs handle their own Esc)
+    if (e.key === 'Escape' && !document.querySelector('dialog[open]') && !document.getElementById("cim-info-overlay").hidden) {
+        closeCimCard();
+    }
+});

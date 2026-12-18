@@ -1,4 +1,6 @@
-const API_DOMAIN = "https://backend.skimo.cat/api/"
+// On localhost, dev/serve.py proxies the backend (avoids CORS)
+const BACKEND = ['localhost', '127.0.0.1'].includes(location.hostname) ? '/__backend/' : 'https://backend.skimo.cat/';
+const API_DOMAIN = BACKEND + "api/"
 
 function formBody(fields) {
     return new URLSearchParams(fields).toString();
@@ -78,7 +80,7 @@ function changeAdmin(id, username, admin) {
     if (confirm("Vols canviar el valor admin de l'usuari " + username + " per " + admin + "?")) {
         fetch(API_DOMAIN + "/admin/users/" + id + "/admin/" + admin,
         {
-        method: 'GET',
+        method: 'POST',
         mode: 'cors',
         credentials: 'include',
         })
@@ -111,7 +113,7 @@ function changeBan(id, username, ban) {
     if (confirm("Vols canviar el valor ban de l'usuari " + username + " per " + ban + "?")) {
         fetch(API_DOMAIN + "/admin/users/" + id + "/banned/" + ban,
         {
-            method: 'GET',
+            method: 'POST',
             mode: 'cors',
             credentials: 'include',
         })
@@ -169,7 +171,7 @@ function setPassword(id) {
 function deleteUser(id) {
     if (confirm("Vols eliminar l'usuari amb id " + id + "?")) {
         fetch(API_DOMAIN + "/admin/users/" + id + "/delete", {
-            method: 'GET',
+            method: 'POST',
             mode: 'cors',
             credentials: 'include',
         })
