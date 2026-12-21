@@ -149,9 +149,43 @@ h2, h3, h4 { line-height: 1.2; }
 /* ===== Leaflet tweaks ===== */
 .leaflet-container { font-family: var(--font); }
 .leaflet-top.leaflet-right { top: env(safe-area-inset-top); }
-.leaflet-control-layers-expanded { padding: 8px 12px 8px 8px; font-size: 14px; line-height: 1.8; }
-.leaflet-control-layers label { cursor: pointer; }
-.leaflet-control-layers input { accent-color: var(--accent-dark); margin-right: 5px; }
+
+/* ===== Layer picker (js/layer-picker.js): a column of buttons, as weather maps ===== */
+.lp { position: relative; display: grid; gap: 6px; font: 500 13px/1.2 var(--font); }
+.lp-group { display: grid; gap: 1px; padding: 4px; background: var(--bg); border-radius: 6px; box-shadow: var(--box-shadow); }
+.lp-group h4 { margin: 2px 7px 3px; color: var(--muted); font-size: 10.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
+.lp-row {
+    display: flex; align-items: center; gap: 8px; width: 100%;
+    padding: 6px 12px 6px 7px; border: 0; border-radius: 4px;
+    background: none; color: var(--ink); font: inherit; text-align: left; white-space: nowrap; cursor: pointer;
+}
+.lp-row:hover { background: var(--bg-soft); }
+.lp-row[aria-pressed="true"] { background: var(--accent-dark); color: #fff; }
+.lp-row .i { width: 20px; height: 20px; }
+.lp-row small { display: none; }
+.lp-thumb { width: 20px; height: 20px; flex: none; border-radius: 3px; object-fit: cover; box-shadow: 0 0 0 1px rgba(0, 0, 0, .2); background: var(--bg-soft); }
+.lp-bases {
+    position: absolute; right: calc(100% + 8px); bottom: 0;
+    display: grid; grid-template-columns: repeat(3, 84px); gap: 10px 8px; padding: 10px;
+    background: var(--bg); border-radius: 6px; box-shadow: var(--box-shadow);
+}
+.lp-basechoice { display: grid; gap: 4px; padding: 0; border: 0; background: none; color: var(--ink); font: 500 12px/1.2 var(--font); text-align: center; cursor: pointer; }
+.lp-basechoice img { width: 84px; height: 62px; object-fit: cover; border-radius: 4px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .15); background: var(--bg-soft); }
+.lp-basechoice:hover img { box-shadow: 0 0 0 2px var(--line); }
+.lp-basechoice[aria-pressed="true"] { font-weight: 700; }
+.lp-basechoice[aria-pressed="true"] img { box-shadow: 0 0 0 3px var(--accent-dark); }
+@media (max-width: 599px) {   /* phones: only the icons */
+    .lp { gap: 5px; }
+    .lp-group { padding: 3px; }
+    .lp-group h4, .lp-row > span { display: none; }
+    .lp-row { flex-direction: column; justify-content: center; gap: 2px; width: 52px; padding: 6px 2px 4px; }
+    .lp-row .i { width: 22px; height: 22px; }
+    .lp-row small { display: block; font-size: 10px; font-weight: 600; line-height: 1.1; }
+    .lp-thumb { width: 22px; height: 22px; }
+    .lp-bases { top: 0; bottom: auto; grid-template-columns: repeat(3, 72px); gap: 8px 6px; padding: 8px; }
+    .lp-basechoice { font-size: 11px; }
+    .lp-basechoice img { width: 72px; height: 54px; }
+}
 @media (pointer: coarse) {
     .leaflet-control-zoom { display: none; }
 }
@@ -219,9 +253,23 @@ h2, h3, h4 { line-height: 1.2; }
     left: 0;
     right: 0;
     bottom: 0;
-    max-height: 58dvh;
-    border-radius: 8px 8px 0 0;
+    max-height: 80dvh;
+    border-radius: 10px 10px 0 0;
     padding-bottom: env(safe-area-inset-bottom);
+}
+.sheet-grip { display: none; }
+@media (max-width: 759px) {
+    .sheet-grip { display: block; height: 14px; flex: none; touch-action: none; cursor: grab; }
+    .sheet-grip::before { content: ""; display: block; width: 36px; height: 4px; margin: 6px auto 0; border-radius: 2px; background: var(--line); }
+    .panel .panel-head { padding: 0 6px 6px 16px; touch-action: none; }
+    .panel .cim-name { font-size: 18px; }
+    .panel .cim-sub { font-size: 13px; }
+    /* low: the name and the first lines, faded out; the rest a tap or a swipe up away */
+    .panel.low .panel-body { flex: none; max-height: 84px; overflow: hidden; padding-top: 10px;
+        -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+    .panel.low .panel-foot { display: none; }
+    .panel .aval-icon { width: 38px; height: 38px; }
+    .panel .aval { grid-template-columns: 38px 1fr; }
 }
 
 @media (min-width: 760px) {
@@ -530,6 +578,70 @@ dialog::backdrop { background: rgba(0, 0, 0, .45); }
 .ramp-sleet { background: linear-gradient(90deg, #C8FFBE, #B4FAAA, #78F573, #50F050, #37D23C, #0FA00F); }
 .ramp-snow { background: linear-gradient(90deg, #B4F0FA, #96D2FA, #50A5F5, #3C96F5, #2882F0, #1464D2); }
 .radar-panel input[type=range] { width: 100%; margin: 2px 0 0; accent-color: var(--accent-dark); }
+
+/* ===== Forecast panel (js/meteo/forecast.js) ===== */
+.forecast-panel {
+    position: absolute;
+    z-index: 1000;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    width: min(460px, calc(100% - 20px));
+    max-height: calc(100dvh - 110px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    box-sizing: border-box;
+    padding: 8px 10px 6px;
+    background: var(--bg);
+    border-radius: 4px;
+    box-shadow: var(--box-shadow);
+    font-size: 13px;
+}
+.forecast-panel[hidden] { display: none; }
+@media (max-width: 899px) {
+    .forecast-panel { left: 10px; right: 10px; width: auto; transform: none; bottom: calc(24px + env(safe-area-inset-bottom)); }
+    /* above the radar's panel when both are open */
+    .radar-panel:not([style*="none"]) ~ .forecast-panel { bottom: calc(130px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 759px) {
+    body.sheet-low #forecast-panel { bottom: calc(var(--sheet-h, 0px) + 8px); max-height: calc(100dvh - var(--sheet-h, 0px) - 90px); }
+}
+@media (max-width: 599px) {
+    /* a place shown: the legends and the models' line fold away, the chart takes their room */
+    .forecast-panel.with-point .forecast-legend, .forecast-panel.with-point .forecast-track + .forecast-about,
+    .forecast-panel.with-point > .forecast-about { display: none; }
+    .forecast-track input[type=range] { height: 26px; margin-top: 2px; }   /* easier to catch with a finger */
+}
+@media (max-height: 500px) and (min-width: 600px) {   /* a phone on its side: on the right, beside the radar's panel */
+    .forecast-panel, .radar-panel:not([style*="none"]) ~ .forecast-panel {
+        left: auto; right: 10px; bottom: 24px; transform: none;   /* above the credits, below the layers' button */
+        width: min(460px, calc(100% - 320px)); max-height: calc(100dvh - 94px);
+    }
+    .forecast-panel .forecast-legend, .forecast-panel.with-point > .forecast-about { display: none; }
+}
+.forecast-legend { display: grid; grid-template-columns: 62px 1fr; align-items: center; column-gap: 6px; margin-bottom: 3px; color: var(--muted); font-size: 12px; }
+.forecast-legend[hidden] { display: none; }
+.forecast-ramp { display: block; height: 7px; border-radius: 1px; }
+.forecast-ticks { grid-column: 2; display: flex; justify-content: space-between; font-size: 11px; }
+.forecast-winds { display: flex; gap: 10px; font-size: 11px; }
+.forecast-row { display: flex; align-items: center; gap: 6px; }
+.forecast-track { position: relative; flex: 1; }
+.forecast-track input[type=range] { width: 100%; margin: 6px 0 0; accent-color: var(--accent-dark); }
+.forecast-days { position: relative; height: 14px; color: var(--muted); font-size: 11px; }
+.forecast-days span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.forecast-days span.end { transform: translateX(-100%); }
+.forecast-days span.start { transform: none; }
+.forecast-model { position: absolute; top: 0; height: 3px; border-radius: 2px; }
+.forecast-model.arome { background: #2f6fe0; }
+.forecast-model.arpege { background: #9aa7bd; }
+.forecast-about { margin: 2px 0 0; color: var(--muted); font-size: 11px; }
+.forecast-point { margin-bottom: 6px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.forecast-point[hidden] { display: none; }
+.forecast-point small { font-weight: 400; color: var(--muted); }
+.forecast-point svg { display: block; max-width: 100%; height: auto; margin-top: 2px; font: 10px system-ui, sans-serif; }
+.forecast-point svg text { fill: #555; }
+.forecast-about .forecast-model { position: static; display: inline-block; width: 10px; margin: 0 3px 0 6px; vertical-align: 2px; }
+.forecast-about .forecast-model:first-child { margin-left: 0; }
 
 /* ===== Map popups (refugis) ===== */
 .pop h3 { margin: 0 20px 2px 0; font-size: 16px; }

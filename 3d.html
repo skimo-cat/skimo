@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vista 3D · skimo.cat</title>
+  <meta name="theme-color" content="#0b5cad">
+  <link rel="icon" href="img/favicon.webp" type="image/webp">
+  <script>
+    const DEV = ['localhost', '127.0.0.1'].includes(location.hostname);
+    const BACKEND = DEV ? '/__backend/' : 'https://backend.skimo.cat/';
+  </script>
+  <!-- Only this page loads three.js: the main map stays as light as before -->
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+                   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+  </script>
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js">
+  <script type="module" src="js/3d.js"></script>
+  <style>
+    :root { --ink: #222; --muted: #6b6b6b; --line: #dcdcd8; --link: #1d5fa8; --box-shadow: 0 1px 5px rgba(0, 0, 0, .4); }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body, #map { height: 100%; margin: 0; }
+    #map { position: relative; overflow: hidden; background: linear-gradient(#86b4e3, #e4ebf1 70%); touch-action: none; }
+    #map canvas { display: block; }
+    body { font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif; color: var(--ink); }
+    [hidden] { display: none !important; }
+    .box { position: absolute; z-index: 2; background: #fff; border-radius: 4px; box-shadow: var(--box-shadow); }
+    .info { top: 10px; left: 10px; width: min(320px, calc(100% - 70px)); padding: 10px 12px; }
+    .info a.back { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; margin-bottom: 6px; padding: 0 12px; border: 1px solid #bdbdb8; border-radius: 3px;
+      background: #fff; color: var(--ink); font-weight: 600; font-size: 14px; text-decoration: none; }
+    .info a.back:hover { background: #f3f3f1; }
+    .info h1 { margin: 4px 0 0; font-size: 20px; }
+    .info .sub { margin: 0; color: var(--muted); font-size: 14px; }
+    .routes { list-style: none; margin: 8px 0 0; padding: 0; border-top: 1px solid var(--line); }
+    .routes button { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; width: 100%; padding: 6px 0; border: 0; background: none; font: inherit; color: var(--muted); text-align: left; cursor: pointer; }
+    .routes button[aria-pressed="true"] { color: var(--ink); font-weight: 600; }
+    .routes .swatch { flex: none; width: 16px; height: 4px; border-radius: 1px; background: var(--c); transform: translateY(-3px); }
+    .routes small { margin-left: auto; color: var(--muted); font-weight: 400; white-space: nowrap; }
+    .controls { position: absolute; z-index: 2; left: 10px; right: 10px; bottom: 30px; display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; pointer-events: none; }
+    .controls .box { position: static; pointer-events: auto; }
+    .layers { padding: 6px 10px; font-size: 14px; display: flex; gap: 12px; align-items: center; }
+    .layers label { cursor: pointer; }
+    .layers label:has(:disabled) { color: #aaa; cursor: default; }
+    .layers small { color: #6b6b6b; }
+    .hint { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+    .error { color: #b3261e; }
+    .credits { position: absolute; z-index: 2; right: 0; bottom: 0; margin: 0; padding: 2px 6px; background: rgba(255, 255, 255, .75); font-size: 11px; color: #444; }
+    .credits a { color: inherit; }
+    /* Names on the terrain: anchored at their bottom centre */
+    .lbl { position: absolute; top: 0; left: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; pointer-events: none; white-space: nowrap;
+           font-size: 12px; line-height: 1.2; color: #222; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; }
+    .lbl small { font-size: 11px; color: #555; }
+    .lbl.peak::after { content: ""; margin-top: 1px; border: 5px solid transparent; border-bottom: 7px solid #5b4636; border-top: 0; }
+    .lbl.peak span { font-weight: 600; }
+    .lbl.saddle span { font-style: italic; color: #5b4636; }
+    .lbl.saddle::after { content: ")("; font-size: 10px; letter-spacing: -1px; color: #5b4636; }
+    .lbl.lake span { font-style: italic; color: #1f5f9e; }
+    .lbl.hut::after { content: ""; width: 7px; height: 7px; margin-top: 1px; background: #b23a2a; border: 1px solid #fff; }
+    .lbl.place span { font-size: 13px; font-weight: 600; letter-spacing: .03em; color: #333; }
+    .lbl.summit { z-index: 2; text-shadow: none; }
+    .lbl.summit span { margin-bottom: 0; padding: 1px 6px; background: rgba(255, 255, 255, .92); border-radius: 3px 3px 0 0; font-size: 13px; font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
+    .lbl.summit small { order: 2; margin-bottom: 2px; padding: 0 6px 1px; background: rgba(255, 255, 255, .92); border-radius: 0 0 3px 3px; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
+    .lbl.summit img { order: 3; }
+    .tooltip { position: absolute; top: 0; left: 0; z-index: 3; padding: 3px 8px; background: #fff; border-radius: 3px; box-shadow: var(--box-shadow); font-size: 13px; white-space: nowrap; pointer-events: none; }
+    .sun { width: 280px; padding: 6px 10px; font-size: 14px; }
+    .sun-head { display: flex; align-items: center; gap: 6px; font-weight: 600; cursor: pointer; }
+    .sun-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+    .sun-row b { font-size: 18px; font-variant-numeric: tabular-nums; }
+    .sun input[type=date] { font: inherit; padding: 2px 4px; border: 1px solid #bdbdb8; border-radius: 3px; }
+    .sun input[type=range] { width: 100%; margin: 6px 0 2px; }
+    .sun small { display: block; color: var(--muted); font-size: 12px; }
+    /* Phones (and short landscape screens): as much terrain as possible. A one-line header, the routes in one
+       scrolling row, imagery and sun in one bar at the bottom, credits in one line (tap to read them all). */
+    @media (max-width: 599px), (max-height: 500px) {
+      body { font-size: 14px; }
+      .info { top: 6px; left: 6px; width: auto; max-width: calc(100% - 12px); padding: 6px 8px; }
+      .head { display: flex; align-items: center; gap: 8px; }
+      .info a.back { min-height: 32px; margin: 0; padding: 0 10px; font-size: 16px; }
+      .info a.back span { display: none; }
+      .info h1 { margin: 0; font-size: 17px; line-height: 1.2; }
+      .info .sub { font-size: 12px; line-height: 1.2; }
+      .routes { display: flex; gap: 14px; margin-top: 4px; overflow-x: auto; scrollbar-width: none; }
+      .routes button { flex-wrap: nowrap; width: auto; padding: 4px 0 0; font-size: 13px; white-space: nowrap; }
+      .routes small { margin-left: 0; font-size: 12px; }
+      .hint { display: none; }
+      .controls { left: 6px; right: 6px; bottom: 20px; gap: 6px; flex-wrap: wrap; justify-content: flex-start; }
+      .layers { gap: 2px; padding: 3px; font-size: 13px; }
+      .layers input { position: absolute; opacity: 0; pointer-events: none; }
+      .layers label { padding: 5px 8px; border-radius: 3px; }
+      .layers label:has(:checked) { background: #0b5cad; color: #fff; }
+      .layers label:has(:focus-visible) { outline: 2px solid #0b5cad; outline-offset: 1px; }
+      .layers small { display: none; }
+      .layers small#imagery-status:not([hidden]) { display: inline; padding: 0 4px; }
+      .sun { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; width: auto; padding: 5px 8px; font-size: 13px; }
+      .sun-head .long { display: none; }
+      .sun:has(#sun-on:checked) { order: -1; flex-basis: 100%; }   /* open: a row of its own above */
+      #sun-controls { display: contents; }
+      .sun-row { flex: 1; margin: 0; }
+      .sun-row b { font-size: 16px; }
+      .sun input[type=date] { padding: 1px 3px; }
+      .sun input[type=range] { flex-basis: 100%; margin: 4px 0 0; }
+      .sun small { flex-basis: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+      .credits { left: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 10px; cursor: pointer; }
+      .credits.open { white-space: normal; }
+    }
+    @media (min-width: 600px) and (max-height: 500px) {   /* landscape phone: the sun beside the imagery, not above */
+      .controls { flex-wrap: nowrap; justify-content: space-between; }
+      .sun:has(#sun-on:checked) { order: 0; flex: 0 1 420px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <p class="credits" id="credits"></p>
+
+  <section class="box info">
+    <div class="head">
+      <a class="back" id="back" href="./" aria-label="Tornar al mapa">←<span> Tornar al mapa</span></a>
+      <div><h1 id="cim-name">Carregant…</h1><p class="sub" id="cim-sub"></p></div>
+    </div>
+    <ul class="routes" id="routes"></ul>
+    <p class="hint">Arrossega per girar · clic dret per moure't · roda per apropar-te</p>
+  </section>
+
+  <div class="controls">
+  <div class="box layers" role="radiogroup" aria-label="Imatge de fons">
+    <label><input type="radio" name="imagery" value="paint"> Dibuix</label>
+    <label><input type="radio" name="imagery" value="map" checked> Mapa</label>
+    <label><input type="radio" name="imagery" value="ortho"> Ortofoto</label>
+    <label><input type="radio" name="imagery" value="winter"> Hivern <small>(satèl·lit)</small></label>
+    <small id="imagery-status" hidden></small>
+  </div>
+
+  <div class="box sun">
+    <label class="sun-head"><input type="checkbox" id="sun-on"> <span>Sol<span class="long"> i ombres</span></span></label>
+    <div id="sun-controls" hidden>
+      <div class="sun-row"><input type="date" id="sun-date" aria-label="Dia"> <b id="sun-clock"></b></div>
+      <input type="range" id="sun-time" step="5" aria-label="Hora del dia">
+      <small id="sun-info"></small>
+    </div>
+  </div>
+  </div>
+</body>
+</html>

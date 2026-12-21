@@ -11,7 +11,6 @@ var satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/service
     maxZoom: 19,
     attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community'
 });
-var tpotresc_layer = L.tileLayer('https://api.topotresc.com/tiles/{z}/{x}/{y}.png', {attribution: 'Tiles © <a href="https://www.topotresc.com/">topotresc</a>'})
 
 var atesLayer = L.tileLayer.wms('https://geoserver.atesmaps.org/wms?TRANSPARENT=true&', {
     layers: ' ATES:ates_all',
@@ -67,20 +66,20 @@ if (window.innerWidth < 600) {
 
 var baseMaps = {
     "Relleu topogràfic": outdoors_layer,
-    "Topogràfica hibrida": tpotresc_layer,
     "Satel·lit": satellite,
     "Topogràfic": serveiTopoCache,
     "Ortofoto": serveiOrtoCache,
     "Ortofoto hibrida": ortoHibridaICGC,
 };
 
-var overlayMaps = {
-    "Refugis": refusLayer,
-    "Gruix de neu": GNLayer,
-    "Radar Pluja i Neu": plujaneu_layer,
-    //"Cartografia ATES": atesLayer,
-    //"Allaus habituals": allausLayer,
-};
+// [layer, name (for overlayadd / overlayremove), how it is shown in the picker]
+var overlayMaps = [
+    [plujaneu_layer, "Radar Pluja i Neu", {label: "Radar", icon: "i-radar", group: "now", paint: true}],
+    [GNLayer, "Gruix de neu", {label: "Gruix de neu", short: "Gruix", icon: "i-depth", group: "now"}],
+    [refusLayer, "Refugis", {label: "Refugis", icon: "i-hut", group: "map"}],
+    //[atesLayer, "Cartografia ATES", {group: "map"}],
+    //[allausLayer, "Allaus habituals", {group: "map"}],
+];
 
 map.on('overlayadd', function (e) {
     if (e.name === 'Radar Pluja i Neu') {
@@ -101,7 +100,7 @@ map.on('overlayremove', function (e) {
 });
 
 
-var layerControl = L.control.layers(baseMaps, overlayMaps).addTo(map);
+var layerControl = new LayerPicker(baseMaps, overlayMaps).addTo(map);   // js/layer-picker.js
 
 var cimIcon = L.icon({
     iconUrl: 'svg/pic.svg',
@@ -178,6 +177,7 @@ function selectCim(cim, marker) {
     marker.setIcon(cimIconSelected).setZIndexOffset(1000);
     createCimCard(cim);
     showCimTracks(cim);
+    window.onCimSelected?.(cim);   // the forecast's panel, if shown (js/meteo/forecast.js)
 }
 
 function deselectCim() {

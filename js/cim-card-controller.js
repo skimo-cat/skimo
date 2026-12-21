@@ -27,6 +27,9 @@ function formatNumber(value, unit) {
 function setRouteOnCimCard(route) {
     SELECTED_ROUTE = route.id;
 
+    let cim = getSelectedCim();
+    if (cim) document.getElementById("cim-card-3d-btn").href = "3d.html?cim=" + cim.id + "&ruta=" + route.id;
+
     document.querySelectorAll('.route-tab').forEach(tab => {
         tab.setAttribute('aria-selected', tab.dataset.route == route.id ? 'true' : 'false');
     });
@@ -54,6 +57,8 @@ function createCimCard(cim) {
 
     document.getElementById("card-inner-cim-name").textContent = cim.name;
     document.getElementsByClassName("card-cim-height")[0].textContent = Number(cim.height).toLocaleString('ca');
+
+    document.getElementById("cim-card-3d-btn").href = "3d.html?cim=" + cim.id;
 
     let comment_btn = document.getElementById("cim-card-comment-btn");
     if (cim.main_url) {
@@ -93,13 +98,63 @@ function createCimCard(cim) {
     panel.hidden = false;
     panel.querySelector('.panel-body').scrollTop = 0;
     document.body.classList.add('panel-open');
+    setSheet(PHONE.matches ? 'low' : 'full');
 }
 
 function closeCimCard() {
     document.getElementById("cim-info-overlay").hidden = true;
-    document.body.classList.remove('panel-open');
+    document.body.classList.remove('panel-open', 'sheet-low');
     deselectCim();
 }
+
+// Phones: the card is a sheet at the bottom that opens low (the name and the start of the avalanche bulletin), so
+// the map stays in view. A tap or a swipe up opens it whole; a swipe down lowers it, and when low, closes it.
+const PHONE = matchMedia('(max-width: 759px)');
+function setSheet(state) {
+    let panel = document.getElementById("cim-info-overlay"), low = state === 'low' && PHONE.matches;
+    panel.classList.toggle('low', low);
+    document.body.classList.toggle('sheet-low', low && !panel.hidden);
+    if (!low) panel.querySelector('.panel-body').scrollTop = 0;
+}
+(function sheetGestures() {
+    let panel = document.getElementById("cim-info-overlay"), body = panel.querySelector('.panel-body');
+    let grab = [panel.querySelector('.sheet-grip'), panel.querySelector('.panel-head')], start = null, moved = false;
+    let isLow = () => panel.classList.contains('low');
+    grab.forEach(el => {
+        el.addEventListener('pointerdown', e => {
+            if (!PHONE.matches || e.target.closest('button')) return;
+            start = e.clientY; moved = false;
+            el.setPointerCapture(e.pointerId);
+        });
+        el.addEventListener('pointermove', e => {
+            if (start === null) return;
+            let dy = e.clientY - start;
+            if (Math.abs(dy) > 8) moved = true;
+            panel.style.transform = dy > 0 ? `translateY(${dy}px)` : '';   // follows the finger down
+        });
+        let end = e => {
+            if (start === null) return;
+            let dy = e.clientY - start;
+            start = null;
+            panel.style.transform = '';
+            if (!moved) setSheet(isLow() ? 'full' : 'low');   // a tap
+            else if (dy < -30) setSheet('full');
+            else if (dy > 40) isLow() ? closeCimCard() : setSheet('low');
+        };
+        el.addEventListener('pointerup', end);
+        el.addEventListener('pointercancel', () => { start = null; panel.style.transform = ''; });
+    });
+    // low, a tap anywhere on it opens it (and does not follow the link or button under the finger)
+    body.addEventListener('click', e => {
+        if (!isLow()) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setSheet('full');
+    }, true);
+    PHONE.addEventListener('change', () => setSheet(PHONE.matches ? 'low' : 'full'));
+    // what the sheet covers, for panels that sit above it (the forecast's)
+    new ResizeObserver(() => document.body.style.setProperty('--sheet-h', panel.offsetHeight + 'px')).observe(panel);
+})();
 
 document.getElementById("cim-overlay-close").addEventListener('click', closeCimCard);
 

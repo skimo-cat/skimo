@@ -158,6 +158,10 @@ $('edit-form').addEventListener('submit', function (e) {
     for (let key of ['name', 'original_name', 'lat', 'lon', 'url', 'source_name', 'source_url', 'related']) {
         fields[key] = form.elements[key].value.trim();
     }
+    // "www.example.com" is what people type: add the https:// the server requires
+    for (let key of ['url', 'source_url']) {
+        if (fields[key] && !/^https?:\/\//i.test(fields[key])) fields[key] = 'https://' + fields[key];
+    }
     fields.active = form.elements.active.checked ? '1' : '0';
     if (editing) fields.id = editing.id;
     api('admin/webcams/save', fields)
