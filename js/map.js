@@ -72,11 +72,18 @@ var baseMaps = {
     "Ortofoto hibrida": ortoHibridaICGC,
 };
 
+// Where ski tourers go: a heatmap of 34.455 routes (tiles made by dev/heatmap/render.py)
+var heatmapLayer = L.tileLayer((DEV ? 'dev/heatmap/tiles/' : 'https://backend.skimo.cat/img/heatmap/') + '{z}/{x}/{y}.png', {
+    minZoom: 6, maxNativeZoom: 15, maxZoom: 19, opacity: 0.85, zIndex: 6,   // above the snow forecast's (5)
+    bounds: [[42.10, 0.35], [42.94, 2.55]], attribution: 'Mapa de calor: skimo.cat'   // where it has routes
+});
+
 // [layer, name (for overlayadd / overlayremove), how it is shown in the picker]
 var overlayMaps = [
     [plujaneu_layer, "Radar Pluja i Neu", {label: "Radar", icon: "i-radar", group: "now", paint: true}],
     [GNLayer, "Gruix de neu", {label: "Gruix de neu", short: "Gruix", icon: "i-depth", group: "now"}],
     [refusLayer, "Refugis", {label: "Refugis", icon: "i-hut", group: "map"}],
+    [heatmapLayer, "Mapa de calor", {label: "Mapa de calor", short: "Calor", icon: "i-heat", group: "map"}],
     //[atesLayer, "Cartografia ATES", {group: "map"}],
     //[allausLayer, "Allaus habituals", {group: "map"}],
 ];
